@@ -62,10 +62,10 @@ describe('LanguageService', () => {
     const service = TestBed.inject(LanguageService);
 
     service.setLanguage('en');
-    expect(service.t('task.parValue', { keystrokes: 4, seconds: 9 })).toBe('4 keys · 9s');
+    expect(service.t('task.goalLabel', { line: 4, col: 9 })).toBe('Goal (line 4, col 9)');
 
     service.setLanguage('pt-BR');
-    expect(service.t('task.parValue', { keystrokes: 4, seconds: 9 })).toBe('4 teclas · 9s');
+    expect(service.t('task.goalLabel', { line: 4, col: 9 })).toBe('Objetivo (line 4, col 9)');
   });
 
   it('persists the chosen language', () => {
@@ -82,6 +82,6 @@ describe('LanguageService', () => {
   it('leaves unknown placeholders untouched', () => {
     const service = TestBed.inject(LanguageService);
     service.setLanguage('en');
-    expect(service.t('task.parValue', { keystrokes: 2 })).toBe('2 keys · {seconds}s');
+    expect(service.t('task.goalLabel', { line: 2 })).toBe('Goal (line 2, col {col})');
   });
 });

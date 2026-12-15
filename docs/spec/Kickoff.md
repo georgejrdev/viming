@@ -372,3 +372,324 @@ Nada disso toca o sistema: os artefatos ficam em `/tmp` e o cache do navegador n
 - `npx playwright test --project=chromium` → **6/6** (5 básicos + 124/124 alvos solucionáveis).
 - `npx playwright test --project=firefox` → **6/6**.
 - `npx playwright test --project=webkit` → **6/6** (com o shim descrito acima).
+
+---
+
+## Rodada 6 — Redesign da interface a partir do Figma (2026-12-11)
+
+### Contexto levantado antes das perguntas
+
+- **Fonte da verdade:** arquivo Figma `Viming` (`6AYBwPs1M3wUeQzNBHCTL8`), página `0:1`. Frames lidos: `/ Light mode (light mode is default mode)` (`4:8`), `/ Light mode - group expanded` (`18:2`), `/ Light mode - estatísticas` (`18:505`), `/ Dark mode` (`15:279`), `/ Dark mode - group expanded` (`18:274`), `/ Dark mode - estatísticas` (`18:848`), além da grade `columns` (`1:2`).
+- **Natureza do arquivo:** wireframe de alta fidelidade em retângulos e texto. Não há biblioteca de componentes, variáveis, estilos publicados nem Code Connect; nenhuma imagem bitmap. Os dois ícones (embaralhar no botão aleatório e tema no topbar) são retângulos vazios e precisam ser desenhados como SVG inline.
+- **Base de referência:** todos os frames têm **1280×832**, grade **320 / 640 / 320** e topbar de **64**. O app atual era desktop-first de 1024×700, duas colunas e tema escuro fixo.
+- **Estado atual do shell:** `src/app/app.html|ts|css`; tokens em `src/styles.css` (Inter + JetBrains Mono, `color-scheme: dark`); i18n runtime com paridade testada; `StorageService` versionado (`viming:v1:settings`, `viming:v1:results`); `app.spec.ts` e `e2e/basic.spec.ts` amarrados ao layout antigo (`.task-panel`, `.editor-shell`, marca, `1 de 124`).
+- **O que o design remove:** marca/tagline, badges de comando e par, dica, ajuda do objetivo, deltas contra o par, melhor resultado, tentativas e selo de concluído no painel de resultado; contadores por grupo e marca de concluído na sidebar; cartão "Concluídos", destaques (mais rápido/menos teclas) e mensagem de estado vazio no diálogo; botão visível de fechar o diálogo.
+- **O que o design acrescenta:** alternador de tema, barra "Desafio: …", linha de status "Edite a entrada abaixo…", editor de 544×300 com rótulo "Buffer", coluna "Resultados" com três cartões, diálogo de 720×517 com faixa de 48px, percentual + contagem, três cartões e progresso por grupo.
+
+### Perguntas e respostas
+
+| #   | Pergunta                                                                 | Resposta do usuário                                       |
+| --- | ------------------------------------------------------------------------ | --------------------------------------------------------- |
+| 1   | Como mapear título grande, subtítulo e barra "Desafio:"?                 | "Grupo A" literal + título do desafio + instrução (`taskKey`) |
+| 2   | Remover dica, badges e ajuda do objetivo?                                | Remover tudo; dados ficam no modelo                       |
+| 3   | Como sinalizar acerto e "falte Esc" sem selo nem deltas?                  | Linha de status vira o anúncio (`aria-live`) + verde na caixa |
+| 4   | Conteúdo do chip da lista e estados de concluído/atual?                   | Chip = comando-alvo; concluído invertido; atual com borda |
+| 5   | Como adaptar a grade fixa de 1280 ao mínimo de 1024?                      | 3 → 2 → 1 colunas                                          |
+| 6   | Como entregar Source Serif 4 e Fragment Mono?                             | Self-host de woff2 subset em `public/fonts`                |
+| 7   | Como implementar o tema, já que "light mode is default"?                  | Claro por padrão, escolha persistida, sem seguir o SO      |
+| 8   | Como fechar o diálogo sem botão no frame?                                 | ✕ na faixa de 48px + `Esc`                                 |
+| 9   | Os botões de navegação mostram só o atalho?                               | Só o atalho visível, ação em `aria-label`/`title`          |
+
+Todas as respostas coincidiram com a recomendação apresentada.
+
+### Decisões da rodada
+
+- **D39 — O Figma é a fonte da verdade da interface.** Onde o design mostra algo diferente do app atual, o design vence; onde o design é silencioso, a decisão é registrada aqui e entra na spec. — rationale: instrução explícita do usuário ("o design é quem manda e tem a palavra final"), inclusive nas remoções.
+- **D40 — Título grande literal `Grupo {letra}`, subtítulo = título do desafio, barra = instrução.** O texto de 40 caracteres da barra é a instrução (`taskKey`), não o título; repetir o título ali seria ruído. — rationale: é a leitura que não duplica copy e preserva a hierarquia do frame.
+- **D41 — Dica, badges de comando/par e ajuda do objetivo saem da UI.** `targetCommand`, `par` e `hintKey` continuam obrigatórios no modelo e nos testes de completude. — rationale: o frame não os tem; o par continua visível no cartão "Par" e nos testes.
+- **D42 — Resultados com três cartões e nenhum delta.** Saem `keystrokesDelta`, `secondsDelta`, `best`, `attempts` e o selo `pass`; fica `Teclas`, `Tempo`, `Par`. — rationale: o frame mostra exatamente três cartões; a comparação com o par deixa de ter superfície.
+- **D43 — Acerto e "falte Esc" pela linha de status.** `editor.statusIdle` / `statusDone` / `statusMode` ocupam a linha acima do editor, que é `aria-live="polite"`; a caixa do objetivo recebe o verde pastel (`--result-1`) quando concluída e o aviso de modo é só texto. — rationale: mantém o feedback onde o olho está, sem inventar cor fora da paleta e sem depender de cor como único canal.
+- **D44 — Lista de desafios: chip = `targetCommand`; concluído = chip invertido; atual = `inset 0 0 0 2px` + `aria-current`.** Contadores por grupo saem (progresso fica no diálogo). Dificuldade continua como cinco quadrados de 4×4. — rationale: o frame reserva 64×24 para um glifo de 12px e cinco quadrados; o comando é o conteúdo útil e evita uma trilha sem leitura de progresso.
+- **D45 — Responsivo em três faixas.** ≥1280: 320/640/320. 1024–1279: sidebar 320 + centro fluido, com os três cartões de resultado em faixa horizontal sob o editor e o título "Resultados" mantido. <1024: tudo empilhado (sidebar → centro → resultados). — rationale: preserva o desenho em 1280 sem abandonar a promessa de 1024×700.
+- **D46 — Fontes self-hosted.** `public/fonts` com Source Serif 4 (Light 300, Regular 400, Black 900) e Fragment Mono (400), woff2 `latin` + `latin-ext`, `@font-face` com `font-display: swap` e fallbacks `Georgia, serif` / `ui-monospace, monospace`. — rationale: fidelidade tipográfica sem requisição de terceiros em runtime (AC-1/AC-2).
+- **D47 — Tema claro por padrão, persistido, sem flash.** `settings.theme: 'light' | 'dark'` (ausente = claro); script inline no `<head>` lê `viming:v1:settings` e aplica `data-theme` antes do primeiro paint; `color-scheme` acompanha o tema. Não segue `prefers-color-scheme`. — rationale: o frame declara o claro como padrão; o flash de tema seria pior que não ter alternador.
+- **D48 — Diálogo: ✕ na faixa + `Esc`, fundo desfocado, altura pelo conteúdo.** Mantém foco inicial no ✕, devolução ao gatilho, atalhos Alt inertes e clique no fundo inerte. — rationale: o frame reserva 48px de faixa sem conteúdo; é o lugar natural do fechar, e clicar em `div` não focável viola as regras de acessibilidade já adotadas.
+- **D49 — Navegação só com o atalho visível.** `ALT + ←`, `ALT + R`, `ALT + →` em 12px; `aria-label`/`title` com a ação; `aria-keyshortcuts` preservado; captura global no `document` inalterada. — rationale: fidelidade ao frame sem perder acessibilidade.
+- **D50 — Estados não desenhados seguem a paleta existente.** Foco `2px solid var(--focus)`; hover sobe um degrau neutro (`#e0e0e0` / `#4a4a4a`); desabilitado usa `opacity: .45` e `cursor: not-allowed`; grupo ativo recebe `inset 0 0 0 2px var(--border)` no tile; idioma selecionado usa `#000` + texto branco + borda branca de 1px; toast e aviso de armazenamento viram uma faixa neutra abaixo do topbar (`--surface` / `--surface-2`), sem verde ou âmbar. — rationale: nenhuma cor nova; tudo derivado dos tokens do arquivo.
+- **D51 — Estado vazio das estatísticas sem mensagem.** Sem resultados: `0%`, `0 de 124 desafios`, `0` tentativas, médias `—` e linhas de grupo `0/N` com barra em 0%. — rationale: o frame não tem estado vazio; zeros honestos são melhores que um texto inventado.
+- **D52 — `Stats` mantém os campos agregados.** `fastest` e `fewestKeys` continuam sendo calculados e testados em `stats.ts`, apenas sem superfície. — rationale: remover cálculo e testes seria mudança de motor sem ganho; o custo é zero.
+
+### Normalizações declaradas (desvios intencionais do pixel)
+
+O arquivo é um wireframe; quatro medidas não são consistentes entre si e foram normalizadas para o sistema abaixo. Nenhuma altera a leitura do desenho:
+
+1. Topbar: botões a 22px do topo (24px de altura) e 17px de padding à direita → **centralizados verticalmente, padding lateral 16px**.
+2. Diálogo: título e cartões em `x+16`, lista de grupos em `x+21` → **tudo em `x+16`**, com as barras alinhadas à direita em 688px.
+3. `Estatuísticas` no claro é `#d9d9d9` e `Limpar dados` é `#ebebeb`; no escuro os dois aparecem em `#404040` → **tons preservados no claro, unificados em `#404040` no escuro**.
+4. Textos de exemplo ("Desafio X", "xxxx", "3/45" em todos os grupos, "5" tentativas, "Exemplo") → **placeholders**, substituídos por dados reais e i18n.
+
+### Consequências assumidas
+
+- **Progresso por grupo some da sidebar.** O único lugar com progresso passa a ser o diálogo. Aceito pela decisão D44; a trilha continua navegável e o concluído continua marcado no item.
+- **Sem dica.** Desafios com `hintKey` deixam de ter superfície de ajuda.
+- **Sem deltas contra o par.** `compareToPar` continua existindo para os testes, mas o usuário não vê "acima/abaixo do par".
+- **Fonte binária no repositório.** Quatro woff2 novos em `public/fonts` (~60–120 kB no total, subset latin + latin-ext).
+- **CSS do componente cresce.** O shell concentra topbar, três colunas, diálogo e dois temas; o orçamento de estilo precisa ser revisto em `angular.json` na implementação.
+
+### Verificação exigida para a emenda
+
+- Geometria em 1280×832: topbar 64, colunas 320/640/320, centro útil 544, editor 544×300, cartões de resultado 224×54, diálogo 720 de largura com faixa de 48.
+- Tokens: cada cor do §7.5 do `SPEC.md` presente nos dois temas; nenhuma cor fora da tabela (exceto `transparent`).
+- Tema: claro na primeira visita, persistência em `viming:v1:settings`, `data-theme` aplicado antes do paint, `Esc`/toggle sem recarregar.
+- Remoções: ausência de `app.title`, badge de comando, dica, delta, melhor, tentativas, selo, contadores por grupo, cartão "Concluídos" e destaques — cobertas por teste, não só por inspeção.
+- Diálogo: percentual + `n de m desafios`, três cartões, progresso por grupo, ✕ e `Esc`, foco inicial/devolvido, atalhos inertes.
+- Responsivo: 1280×832, 1024×700 e 1280×800 sem corte de grupos e com a navegação visível.
+- `ng lint`, `npx tsc --noEmit -p tsconfig.app.json`, `ng test`, `ng build`, Playwright nas três engines.
+
+### Aprovação
+
+Emenda encaminhada para aprovação em 2026-12-11. A base aprovada em 2026-11-12 permanece válida fora dos pontos supersedidos (D40–D53 e §7.4/§7.5 do `SPEC.md`).
+
+---
+
+## Aprovação da emenda de design (2026-12-11)
+
+A emenda foi apresentada ao usuário com o estado final do `SPEC.md` (status da
+emenda, R23–R29, AC-24–AC-35 e D39–D53) e **aprovada sem ressalvas**.
+
+- **Resposta do usuário:** "Aprovar como está".
+- **Efeito:** o `SPEC.md` passa a **aprovado — emenda de design 2026-12-11**. A
+  base de 2026-11-12 continua válida fora dos pontos supersedidos (R16 → R25,
+  marca/tagline, tema escuro fixo, fontes Inter/JetBrains Mono, §7.4/§7.5
+  anteriores).
+- **Correções feitas na revisão final, antes da aprovação:** AC-11 deixou de
+  afirmar "diferença para o par" (conflitava com AC-28 e com a supersessão de
+  R16); a tabela de arquitetura passou a listar o tema entre os dados
+  persistidos; removida uma linha em branco dupla antes do §8.
+- **Execução:** a implementação é do `build`/`lead`, usando `docs/spec/SPEC.md`
+  como fonte de escopo e aceitação.
+
+---
+
+## Errata 1 da emenda de design (2026-12-11)
+
+Encontrada na primeira revisão de implementação, antes de qualquer código
+escrito. A lista de chaves a remover do §7.2 conflitava com a própria copy
+adotada:
+
+- **`task.reachGoal`** é a instrução de **todos** os desafios (`define.js` fixa
+  `taskKey: 'task.reachGoal'`), e a barra `Desafio:` renderiza exatamente esse
+  texto (D40). Remover a chave exibiria a string crua `task.reachGoal` na tela.
+  → **permanece**.
+- **`task.goalDone`** é a copy literal "Objetivo atingido. Desafio concluído."
+  exigida para a linha de status. → **permanece**.
+- **`task.goal`** não tem mais superfície (o rótulo do desenho é
+  `Objetivo (line X, col Y)`) e é substituída por **`task.goalLabel`** com
+  interpolação `{line}`/`{col}`.
+- Chaves novas declaradas: `task.bar` (`Desafio: {instruction}`),
+  `editor.statusIdle`, `editor.buffer` (`Buffer`) e `header.theme`.
+- A lista de remoção passa a ser explícita (sem curingas `task.goal*`), para não
+  haver dúvida sobre `task.goalDone`.
+
+Nenhuma decisão de produto muda: D40 e AC-35 continuam válidos, agora sem
+contradição. Registrado em §7.2 e no change log do `SPEC.md`; a spec segue
+aprovada.
+
+---
+
+## Adendo à errata 1 (2026-12-11, revisão do shell)
+
+Ao revisar o shell implementado, mais quatro chaves revelaram superfície e
+foram mantidas, e uma chave nova foi declarada:
+
+- **`task.goal`** — rótulo reserva da caixa do objetivo quando o desafio não tem
+  alvo textual (desafios com `validate`).
+- **`common.group`** — o título do palco é `{{ t('common.group') }} {letra}`
+  (`Grupo A`), exatamente como D40 pede.
+- **`common.challenge`** — `aria-label` da navegação anterior/reiniciar/próxima.
+- **`nav.completed`** (nova) — rótulo do item concluído na sidebar e no
+  `aria-label` do botão; a chave antiga `result.pass` continua removida.
+- `editor.label` sai; o `aria-label` do editor usa `editor.buffer`.
+
+Lista final de remoções (§7.2): `app.title`, `app.tagline`, `header.statsOpen`,
+`task.title`, `task.command`, `task.par`, `task.parValue`, `task.goalHint`,
+`task.noGoal`, `task.hint`, `task.showHint`, `task.hideHint`, `editor.label`,
+`editor.help`, `result.idle`, `result.pass`, `result.keystrokesDelta`,
+`result.timeDelta`, `result.best`, `result.bestValue`, `result.attempts`,
+`stats.eyebrow`, `stats.completed`, `stats.fastest`, `stats.fewestKeys`,
+`stats.empty`, `nav.progress`, `common.difficulty`, `hint.generic`.
+
+O teste de completude não exige `hint.generic` no dicionário — `hintKey` segue
+como metadado do desafio, sem superfície (D41).
+
+---
+
+## Errata 2 — tokens de estado (2026-12-11, revisão de código)
+
+A revisão encontrou cores literais no CSS de estados (`#000`/`#fff` no idioma
+selecionado e no ✕, `#e0e0e0`/`#4a4a4a` no hover), o que contrariava AC-25
+("nenhuma cor fora da tabela"). Em vez de abrir exceção, quatro tokens entram
+na tabela do §7.5:
+
+| Papel | Token | Claro | Escuro |
+| --- | --- | --- | --- |
+| Hover neutro | `--hover` | `#e0e0e0` | `#4a4a4a` |
+| Idioma selecionado (fundo) | `--selected-bg` | `#000000` | `#000000` |
+| Idioma selecionado (texto/borda) | `--selected-fg` | `#ffffff` | `#ffffff` |
+| Texto sobre a faixa do diálogo | `--on-head` | `#ffffff` | `#ffffff` |
+
+O CSS do shell e o do editor não podem mais conter cor literal alguma — só
+`var(--token)` e `transparent`. AC-25 passa a valer sem exceção além de
+`transparent`, e o teste de e2e/grep pode cobrar isso.
+
+---
+
+## Errata 3 — ajustes de layout (2026-12-14)
+
+### Pedido do usuário
+
+> Mudanças: botões devem seguir a altura do figma, mas a largura deve ser
+> responsiva ao texto que está dentro dele, com um padding padrão para os lados.
+> Atualmente muitos textos estão vazando dos botões na barra de cima. O texto do
+> desafio está sumindo ao invés de quebrar a linha. A altura do buffer deve ser
+> apenas o suficiente para caber o exercício + padding, está desnecessariamente
+> grande. Border deve ser collapse e todas internas. Está faltando as cores dos
+> resultados, além da divisória que separa essa coluna da coluna central. No
+> botão de idiomas, o selecionado deve ter a cor #AFAFAF, com uma borda preta, e
+> o não selecionado deve ter cor D9D9D9 sem borda. A linha logo abaixo do grupo
+> na coluna central deve ser Tecla: dado vindo do exercício.
+
+### Perguntas de esclarecimento e respostas
+
+| # | Pergunta | Resposta do usuário |
+| --- | --- | --- |
+| 1 | "Border deve ser collapse e todas internas" — a qual área se refere? | "Onde tiver borda." |
+| 2 | Cor do texto do selecionado e comportamento no tema escuro? | "selecionado #000 não selecionado #333" (fundos no escuro) |
+| 3 | Altura do buffer em exercícios longos? | "cresce até um máximo e rola internamente." |
+| 4 | `Tecla: dado vindo do exercício` é `targetCommand`? O título sai do palco? | "Não, o título continua, peço desculpas, use Exercício: ao invés de Teclas:" |
+| 5 | Padding lateral padrão dos botões? | "12px" |
+
+Confirmação final: "Sim, confirmo, registre no spec as decisões" (2026-12-14),
+incluindo a exceção da moldura de 2px do editor e a perda de contorno externo
+dos painéis de grupo/item.
+
+### Decisões registradas
+
+- **D55 — Botões de ação com largura pelo texto.** Altura fixa do Figma (topbar
+  24px, aleatório 48px, navegação 32px, tema/✕ 24px), `width` responsiva ao
+  texto e `padding` lateral padrão de 12px. Saem as larguras fixas de 93px,
+  107px, 48px, 256px e 150px. — rationale: era a causa do vazamento de texto no
+  topbar.
+- **D56 — Barra `Desafio:` com quebra de linha.** Largura 544px, altura mínima
+  37px, `white-space: normal` e crescimento vertical; sem `ellipsis`, `nowrap`
+  ou `overflow: hidden`. — rationale: o texto do desafio não pode sumir.
+- **D57 — Editor com altura pelo conteúdo.** Legenda (18px) + bordas (4px) +
+  linhas do exercício + padding; cresce até o teto de 300px e, acima de 278px de
+  buffer, rola internamente. A altura fixa de 300px sai. — rationale: exercícios
+  curtos não precisam de área vazia.
+- **D58 — Bordas colapsadas e apenas internas.** Colunas usam divisórias
+  internas (sidebar↔palco e palco↔resultados); painéis de grupo e de item não
+  têm contorno externo, só a divisória interna entre tile/chip e painel; o
+  diálogo perde a borda externa. Exceção preservada: a moldura de 2px do editor,
+  que é estrutura explícita do Figma. — rationale: resposta "onde tiver borda" e
+  confirmação do usuário.
+- **D59 — Resultados coloridos e divisória da coluna.** Cartões 1/2/3 recebem
+  `--result-1`, `--result-2` e `--result-3`; `gap` 0 com divisórias internas de
+  1px entre cartões (verticais no desktop, horizontais na faixa de 1024–1279); a
+  coluna de resultados ganha divisória interna à esquerda que a separa do palco.
+  — rationale: pedido explícito do usuário.
+- **D60 — Cores do seletor de idioma.** Claro: selecionado fundo `#AFAFAF`,
+  texto `var(--text)` (`#000`) e borda de 1px `var(--border)` (`#000`); não
+  selecionado fundo `#D9D9D9` (`--control`) sem borda. Escuro: selecionado fundo
+  `#000`; não selecionado `#333` (`--control`); texto `--text` e borda `--border`.
+  `--selected-bg` passa a `#afafaf` no claro e `#000000` no escuro;
+  `--selected-fg` é removido. — rationale: pedido do usuário + resposta do item 2.
+- **D61 — Linha `Exercício: {título}`.** A linha logo abaixo de `Grupo {letra}`
+  usa a nova chave `task.exercise` (`Exercício: {title}` em pt-BR, `Exercise:
+  {title}` em inglês) e mantém o título do desafio. — rationale: esclarecimento
+  do usuário no item 4.
+- **D62 — Errata confirmada.** O usuário confirmou o plano e as decisões em
+  2026-12-14; D55–D61 passam a valer e supersedem as medidas/layout
+  correspondentes do §7.4/§7.5 anteriores.
+
+### Escopo da errata
+
+- `SPEC.md`: §7.2 (copy e chave `task.exercise`), §7.4 (topbar, sidebar, palco,
+  resultados, diálogo), §7.5 (tokens, tipografia, métricas, estados),
+  AC-24/AC-25/AC-28/AC-29, novos AC-36–AC-41, D55–D62 e change log.
+- Implementação e verificação (`prettier`, `tsc`, `lint`, `ng test`, `ng build`,
+  Playwright) ficam para o `build`/`lead`; a documentação visual em
+  `docs/design/design.md` deve ser atualizada junto com o código.
+
+---
+
+## Errata 4 — ajustes finos de layout (2026-12-14)
+
+### Pedido do usuário
+
+> Desafio: Edite o buffer com teclas do Vim até ele ficar igual ao objetivo.
+> ficou deslocado pra esquerda, deve ser alinhado a esquerda com os outros
+> elementos. Os blocos do resultados ficaram todos colados, respeite o
+> espaçamento imposto no figma. O botão de idioma selecionado fica menor que o
+> não selecionado por algum motivo, ele deve ser sempre do mesmo tamanho, por
+> isso borda é interna, para que ela justamente não deixe o com borda maior do
+> que o sem borda, apesar de que agora ocorre o contrário disso.
+
+### Decisões registradas
+
+- **D63 — Barra `Desafio:` alinhada ao conteúdo do palco.** O texto da barra
+  passa a começar no mesmo x do título, subtítulo, status e moldura do editor
+  (`padding` horizontal zero), mantendo a quebra de linha e o crescimento
+  vertical. — rationale: o texto estava deslocado em relação aos demais
+  elementos do palco.
+- **D64 — 8px entre os cartões de resultado.** Os cartões mantêm as cores
+  `--result-1/2/3`, sem contorno externo e sem divisórias entre si; o intervalo
+  vertical (e horizontal na faixa de 1024–1279) volta a ser 8px, como no Figma.
+  A divisória da coluna de resultados em relação ao palco é preservada. —
+  rationale: os blocos estavam colados desde a errata anterior.
+- **D65 — Segmentos de idioma do mesmo tamanho com borda interna.** O seletor
+  usa duas colunas iguais (`inline-grid` + `1fr`), então os dois segmentos têm
+  sempre a mesma largura e altura; a borda de 1px `--border` do selecionado é
+  desenhada por dentro (`box-shadow: inset`), sem alterar a caixa, e o não
+  selecionado não tem borda. — rationale: o selecionado aparentava ficar menor
+  que o não selecionado por causa da largura variável do texto e da borda.
+- **D66 — Escopo.** Atualiza `SPEC.md` (§7.4, §7.5, AC-28/AC-37/AC-39/AC-40,
+  D63–D65, change log), `docs/design/design.md`, `e2e/basic.spec.ts` e o CSS do
+  shell; verificação local com `prettier`, `tsc`, `lint`, `ng test`, `ng build`
+  e Playwright (Chromium + Firefox; WebKit bloqueado pelo ambiente).
+
+---
+
+## Errata 5 — barra transparente no escuro (2026-12-14)
+
+> Challenge: Edit the buffer with Vim keys until it matches the goal. no modo
+> escuro está com um background #000, deve ser transparente
+
+- **D67 — Barra `Desafio:` transparente no tema escuro.** O token `--bar` passa
+  a `transparent` em `[data-theme="dark"]`; o tema claro mantém `#ffffff`. —
+  rationale: pedido explícito do usuário para a barra sumir no fundo escuro.
+- Atualiza `src/styles.css`, `src/app/app.css` (sem mudança necessária: usa
+  `var(--bar)`), `docs/design/design.md`, `SPEC.md` (§7.5, D67, change log) e o
+  e2e do tema (AC-40). Verificação local com `prettier`, `tsc`, `lint`,
+  `ng test`, `ng build` e Playwright Chromium + Firefox.
+
+---
+
+## Errata 6 — app preso ao viewport (2026-12-14)
+
+> Por fim: a coluna 1 (a dos groups) não deve se extender além do máximo de
+> altura do monitor. Conteúdo pra fora disso deve ser exibido ao scrollar a
+> coluna. Todo o programa deve caber no width e height do monitor
+
+- **D68 — App preso ao viewport, com rolagem interna nas colunas.** O host
+  ocupa `100dvh` e `overflow: hidden`; a topbar fica fixa em 64px e o layout
+  preenche o restante. Sidebar, palco e resultados rolam verticalmente por
+  dentro (a sidebar reserva o padding direito para o gutter da barra de rolagem
+  e mantém os 256px de conteúdo). Abaixo de 1024, o layout empilhado rola como
+  um todo dentro do viewport, sem scroll no documento. — rationale: pedido
+  explícito do usuário; a coluna de grupos estourava a altura do monitor e
+  empurrava a página.
+- Atualiza `src/app/app.css`, `e2e/basic.spec.ts` (AC-42), `docs/design/design.md`,
+  `SPEC.md` (§7.4, §7.5, AC-34/AC-42, D68, change log). Verificação local com
+  `prettier`, `tsc`, `lint`, `ng test`, `ng build` e Playwright Chromium +
+  Firefox; WebKit bloqueado pelo ambiente.

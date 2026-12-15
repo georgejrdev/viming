@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { ChallengeResult, Language, ResultsMap, Settings } from './challenge.model';
+import type { ChallengeResult, Language, ResultsMap, Settings, Theme } from './challenge.model';
 
 export const SETTINGS_KEY = 'viming:v1:settings';
 export const RESULTS_KEY = 'viming:v1:results';
@@ -7,10 +7,15 @@ export const RESULTS_KEY = 'viming:v1:results';
 export const DEFAULT_SETTINGS: Settings = {
   lang: null,
   lastChallengeId: null,
+  theme: 'light',
 };
 
 function isLanguage(value: unknown): value is Language {
   return value === 'en' || value === 'pt-BR';
+}
+
+function isTheme(value: unknown): value is Theme {
+  return value === 'light' || value === 'dark';
 }
 
 function parseSettings(raw: unknown): Settings {
@@ -22,6 +27,8 @@ function parseSettings(raw: unknown): Settings {
       typeof candidate['lastChallengeId'] === 'string' && candidate['lastChallengeId'].length > 0
         ? candidate['lastChallengeId']
         : null,
+    // Absent or invalid themes fall back to the design default (SPEC §7.3).
+    theme: isTheme(candidate['theme']) ? candidate['theme'] : 'light',
   };
 }
 
@@ -115,6 +122,9 @@ export class StorageService {
   }
 
   saveResult(challengeId: string, result: ChallengeResult): void {
+    // Defense in depth: never accept ids that would mutate a prototype when
+    // assigned as an object key (parseResults applies the same guard).
+    if (FORBIDDEN_KEYS.has(challengeId)) return;
     const results = this.loadResults();
     results[challengeId] = result;
     this.memoryResults = results;

@@ -16,18 +16,46 @@ describe('StorageService', () => {
 
   it('round-trips settings', () => {
     const storage = new StorageService();
-    storage.saveSettings({ lang: 'pt-BR', lastChallengeId: 'b-03-c' });
+    storage.saveSettings({ lang: 'pt-BR', lastChallengeId: 'b-03-c', theme: 'dark' });
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}')).toEqual({
       lang: 'pt-BR',
       lastChallengeId: 'b-03-c',
+      theme: 'dark',
     });
-    expect(storage.loadSettings()).toEqual({ lang: 'pt-BR', lastChallengeId: 'b-03-c' });
+    expect(storage.loadSettings()).toEqual({
+      lang: 'pt-BR',
+      lastChallengeId: 'b-03-c',
+      theme: 'dark',
+    });
+  });
+
+  it('round-trips both themes', () => {
+    const storage = new StorageService();
+    storage.saveSettings({ lang: 'en', lastChallengeId: null, theme: 'light' });
+    expect(storage.loadSettings().theme).toBe('light');
+    storage.saveSettings({ lang: 'en', lastChallengeId: null, theme: 'dark' });
+    expect(storage.loadSettings().theme).toBe('dark');
+  });
+
+  it('defaults an absent theme to light', () => {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'en' }));
+    const storage = new StorageService();
+    expect(storage.loadSettings().theme).toBe('light');
+  });
+
+  it('drops unknown themes', () => {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'en', theme: 'sepia' }));
+    const storage = new StorageService();
+    expect(storage.loadSettings().theme).toBe('light');
   });
 
   it('drops unknown languages and empty ids', () => {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang: 'fr', lastChallengeId: '' }));
+    window.localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ lang: 'fr', lastChallengeId: '', theme: 'dark' }),
+    );
     const storage = new StorageService();
-    expect(storage.loadSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(storage.loadSettings()).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' });
   });
 
   it('round-trips results', () => {
@@ -82,12 +110,24 @@ describe('StorageService', () => {
     expect(Object.getPrototypeOf(results)).toBe(Object.prototype);
   });
 
+  it('refuses to save results under prototype-polluting ids', () => {
+    const storage = new StorageService();
+    const before = Object.getPrototypeOf({});
+    storage.saveResult('__proto__', { bestKeystrokes: 1, bestSeconds: 1, attempts: 1 });
+    storage.saveResult('constructor', { bestKeystrokes: 1, bestSeconds: 1, attempts: 1 });
+    storage.saveResult('prototype', { bestKeystrokes: 1, bestSeconds: 1, attempts: 1 });
+
+    expect(Object.keys(storage.loadResults())).toEqual([]);
+    expect(Object.getPrototypeOf({})).toBe(before);
+  });
+
   it('resets both keys', () => {
     const storage = new StorageService();
-    storage.saveSettings({ lang: 'en', lastChallengeId: 'a-01-h' });
+    storage.saveSettings({ lang: 'en', lastChallengeId: 'a-01-h', theme: 'dark' });
     storage.saveResult('a-01-h', { bestKeystrokes: 1, bestSeconds: 1, attempts: 1 });
     storage.reset();
     expect(storage.loadSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(storage.loadSettings().theme).toBe('light');
     expect(storage.loadResults()).toEqual({});
     expect(window.localStorage.getItem(SETTINGS_KEY)).toBeNull();
     expect(window.localStorage.getItem(RESULTS_KEY)).toBeNull();
@@ -99,8 +139,12 @@ describe('StorageService', () => {
     });
     const storage = new StorageService();
     expect(storage.storageAvailable).toBe(false);
-    storage.saveSettings({ lang: 'en', lastChallengeId: 'a-01-h' });
-    expect(storage.loadSettings()).toEqual({ lang: 'en', lastChallengeId: 'a-01-h' });
+    storage.saveSettings({ lang: 'en', lastChallengeId: 'a-01-h', theme: 'dark' });
+    expect(storage.loadSettings()).toEqual({
+      lang: 'en',
+      lastChallengeId: 'a-01-h',
+      theme: 'dark',
+    });
 
     storage.saveResult('a-01-h', { bestKeystrokes: 1, bestSeconds: 1, attempts: 1 });
     expect(storage.loadResults()).toEqual({
@@ -109,6 +153,7 @@ describe('StorageService', () => {
 
     storage.reset();
     expect(storage.loadSettings()).toEqual(DEFAULT_SETTINGS);
+    expect(storage.loadSettings().theme).toBe('light');
     expect(storage.loadResults()).toEqual({});
   });
 
@@ -121,13 +166,17 @@ describe('StorageService', () => {
       throw new Error('quota');
     });
 
-    storage.saveSettings({ lang: 'pt-BR', lastChallengeId: 'b-03-c' });
+    storage.saveSettings({ lang: 'pt-BR', lastChallengeId: 'b-03-c', theme: 'dark' });
     storage.saveResult('a-01-h', { bestKeystrokes: 1, bestSeconds: 2, attempts: 1 });
 
     // Nothing reached localStorage, but the session must not lose the data.
     expect(window.localStorage.getItem(SETTINGS_KEY)).toBeNull();
     expect(window.localStorage.getItem(RESULTS_KEY)).toBeNull();
-    expect(storage.loadSettings()).toEqual({ lang: 'pt-BR', lastChallengeId: 'b-03-c' });
+    expect(storage.loadSettings()).toEqual({
+      lang: 'pt-BR',
+      lastChallengeId: 'b-03-c',
+      theme: 'dark',
+    });
     expect(storage.loadResults()).toEqual({
       'a-01-h': { bestKeystrokes: 1, bestSeconds: 2, attempts: 1 },
     });

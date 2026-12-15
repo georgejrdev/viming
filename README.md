@@ -7,7 +7,10 @@ A small, local-first trainer for the Vim commands you know but never use. You ge
 - Validated by the **final editor state**, so any correct sequence passes — not just the one used to author the challenge.
 - Keyboard-first: `Alt+←` previous, `Alt+R` restart, `Alt+→` next — shown on the buttons and captured globally, so they work while the editor has focus.
 - Bilingual (English / pt-BR) with runtime switching; the browser locale is the default and a saved choice wins.
-- Progress, language and best results persist in `localStorage`, with defensive fallbacks when storage is blocked.
+- Light theme by default, with a dark theme you can switch from the topbar; the choice is persisted and applied before the first paint.
+- Progress, language, theme and best results persist in `localStorage`, with defensive fallbacks when storage is blocked.
+- Editorial typography (Source Serif 4 and Fragment Mono) served from `public/fonts`, so no font request leaves the browser.
+- Three-column layout on desktop (320 / 640 / 320 under a 64px topbar), two columns between 1024 and 1279, stacked below that.
 
 ## Requirements
 
@@ -68,3 +71,5 @@ Challenges are plain `.js` modules imported by the app; there is no JSON fetch a
 ## License
 
 [AGPL-3.0](LICENSE).
+
+Bundled fonts: Source Serif 4 (Adobe) and Fragment Mono, both under the SIL Open Font License 1.1 — see [`public/fonts/OFL.txt`](public/fonts/OFL.txt).

@@ -9,27 +9,19 @@ const commandTitles = Object.fromEntries(
 export const ptBR = {
   ...commandTitles,
 
-  'app.title': 'viming',
-  'app.tagline': 'Pratique os comandos do Vim que você já conhece, mas nunca usa.',
-
   'header.language': 'Idioma',
   'header.reset': 'Limpar dados',
   'header.resetDone': 'Dados salvos apagados.',
   'header.stats': 'Estatísticas',
-  'header.statsOpen': 'Abrir estatísticas',
+  'header.theme': 'Alternar tema',
 
-  'stats.eyebrow': 'Seu treino até agora',
   'stats.title': 'Estatísticas',
   'stats.close': 'Fechar estatísticas',
   'stats.progress': '{done} de {total} desafios',
   'stats.attempts': 'Tentativas',
-  'stats.completed': 'Concluídos',
   'stats.averageKeystrokes': 'Média de teclas',
   'stats.averageSeconds': 'Tempo médio',
-  'stats.fastest': 'Resolução mais rápida',
-  'stats.fewestKeys': 'Menos teclas',
   'stats.byGroup': 'Progresso por grupo',
-  'stats.empty': 'Conclua um desafio para começar a registrar seu progresso.',
   'stats.keysValue': '{keys} teclas',
   'stats.secondsValue': '{seconds}s',
 
@@ -50,44 +42,26 @@ export const ptBR = {
   'nav.prev': 'Anterior',
   'nav.next': 'Próximo',
   'nav.restart': 'Reiniciar desafio',
-  'nav.progress': '{done}/{total}',
+  'nav.completed': 'Concluído',
 
-  'task.title': 'Tarefa',
-  'task.command': 'Comando',
-  'task.par': 'Par',
-  'task.parValue': '{keystrokes} teclas · {seconds}s',
+  'task.bar': 'Desafio: {instruction}',
+  'task.exercise': 'Exercício: {title}',
   'task.goal': 'Objetivo',
-  'task.goalHint': 'Faça o buffer e o cursor ficarem iguais a este objetivo.',
+  'task.goalLabel': 'Objetivo (line {line}, col {col})',
   'task.goalDone': 'Objetivo atingido. Desafio concluído.',
-  'task.noGoal': 'Siga a instrução e termine em modo normal.',
-  'task.hint': 'Dica',
-  'task.showHint': 'Mostrar dica',
-  'task.hideHint': 'Ocultar dica',
   'task.reachGoal': 'Edite o buffer com teclas do Vim até ele ficar igual ao objetivo.',
 
-  'editor.label': 'Editor de prática Vim',
-  'editor.help':
-    'O editor começa em modo normal. Setas, Page Up/Down e o mouse ficam desativados de propósito; use motions do Vim.',
+  'editor.buffer': 'Buffer',
+  'editor.statusIdle': 'Edite a entrada abaixo para completar o desafio',
 
-  'result.title': 'Resultado',
-  'result.idle': 'Faça uma alteração para iniciar o cronômetro.',
-  'result.pass': 'Desafio concluído.',
+  'result.title': 'Resultados',
   'result.notNormal': 'Objetivo atingido, mas termine com Esc para concluir em modo normal.',
   'result.keystrokes': 'Teclas',
   'result.time': 'Tempo',
   'result.par': 'Par',
-  'result.keystrokesDelta': 'Teclas vs par',
-  'result.timeDelta': 'Tempo vs par',
-  'result.best': 'Melhor',
-  'result.attempts': 'Tentativas',
-  'result.bestValue': '{keystrokes} teclas · {seconds}s',
 
   'common.group': 'Grupo',
-  'common.difficulty': 'Dificuldade',
   'common.challenge': 'Desafio',
   'common.storageUnavailable':
     'O armazenamento local não está disponível; o progresso dura apenas esta sessão.',
-
-  'hint.generic':
-    'Reinicie e tente de novo se o estado sair do lugar. A prévia do objetivo mostra o buffer e o cursor finais.',
 } satisfies Dictionary;

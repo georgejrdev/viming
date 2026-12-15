@@ -1,53 +1,205 @@
-:root {
-  color-scheme: dark;
-
-  --bg: #070b14;
-  --surface: #0d1424;
-  --surface-2: #111a2e;
-  --editor-bg: #0f172a;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --muted-2: #475569;
-  --accent: #38bdf8;
+/* Source Serif 4 is served as one variable file per subset; it covers the
+   300/400/900 weights used by the shell. Fragment Mono only ships 400. */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-* {
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Fragment Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/fragment-mono-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Fragment Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/fragment-mono-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+/* Light is the default theme; `[data-theme='dark']` overrides the semantic
+   tokens one role at a time (SPEC §7.5). */
+:root {
+  color-scheme: light;
+
+  --bg: #f5f5f5;
+  --topbar: #585858;
+  --surface: #efefef;
+  --surface-action: #ebebeb;
+  --surface-random: #e8e8e8;
+  --control: #d9d9d9;
+  --letter: #a6a6a6;
+  --chip: #cecece;
+  --goal: #dadada;
+  --goal-inner: #f8f8f8;
+  --bar: #ffffff;
+  --result-1: #b1c8b2;
+  --result-2: #b1c8c8;
+  --result-3: #b6b1c8;
+  --dialog: #f5f5f5;
+  --dialog-head: #4c4c4c;
+  --dialog-card: #bebebe;
+  --border: #000000;
+  --text: #000000;
+  --dot: #d9d9d9;
+  --track: #d9d9d9;
+  --accent: #89a3c9;
+  --focus: #3e67a4;
+  --hover: #e0e0e0;
+  --selected-bg: #afafaf;
+  --on-head: #ffffff;
+
+  /* Aliases only: the values resolve from the semantic tokens above. */
+  --editor-font: 'Fragment Mono', ui-monospace, monospace;
+  --ui-font: 'Source Serif 4', Georgia, serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #434343;
+  --topbar: #111111;
+  --surface: #2f2f2f;
+  --surface-action: #404040;
+  --surface-random: #4d4d4d;
+  --control: #333333;
+  --letter: #242424;
+  --chip: #383838;
+  --goal: #323232;
+  --goal-inner: #5c5c5c;
+  --bar: transparent;
+  --result-1: #416143;
+  --result-2: #537676;
+  --result-3: #463f5e;
+  --dialog: #434343;
+  --dialog-head: #000000;
+  --dialog-card: #2b2b2b;
+  --border: #ffffff;
+  --text: #ffffff;
+  --dot: #838383;
+  --track: #626262;
+  --accent: #3e67a4;
+  --focus: #89a3c9;
+  --hover: #4a4a4a;
+  --selected-bg: #000000;
+  --on-head: #ffffff;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html,
 body {
   margin: 0;
-  min-height: 100%;
-}
-
-body {
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(56, 189, 248, 0.08), transparent 60%),
-    radial-gradient(900px 500px at 0% 10%, rgba(34, 211, 238, 0.05), transparent 55%), var(--bg);
-  color: var(--text);
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-::selection {
-  background: rgba(56, 189, 248, 0.35);
-}
-
-.cm-editor {
   height: 100%;
 }
 
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--focus);
+  color: var(--text);
+}
+
+/* CodeMirror mounts inside the editor component; keep the parts that cannot
+   live in Angular's component styles (global DOM injected by the library)
+   aligned with the design tokens. */
+.cm-editor {
+  height: auto;
+  background: var(--control);
+  color: var(--text);
+  font-family: var(--editor-font);
+  font-size: 12px;
+}
+
+/* The editor grows with the exercise up to the 300px frame (48px of caption
+   and borders, 278px of buffer) and then scrolls inside itself. */
 .cm-editor .cm-scroller {
+  max-height: 278px;
   overflow: auto;
+}
+
+.cm-editor .cm-content {
+  font-family: var(--editor-font);
+  color: var(--text);
+  caret-color: var(--text);
+}
+
+.cm-editor .cm-gutters {
+  background: var(--control);
+  color: var(--text);
+  border: none;
+}
+
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+  background: var(--goal-inner);
+}
+
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+  background: var(--focus);
+}
+
+.cm-editor .cm-cursor,
+.cm-editor .cm-dropCursor {
+  border-left-color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .goal-caret {
+    animation: none;
+    opacity: 1;
+  }
 }

@@ -14,7 +14,6 @@ import {
   challengesByGroup,
   findChallenge,
   firstChallenge,
-  groupProgress,
   isPlayable,
   neighbours,
   pickRandomChallenge,
@@ -22,14 +21,13 @@ import {
 } from './core/challenge.registry';
 import type {
   ChallengeDefinition,
-  ChallengeResult,
   GroupId,
   Language,
   ResultsMap,
+  Theme,
 } from './core/challenge.model';
 import { evaluateChallenge } from './core/challenge.validate';
-import { compareToPar, formatDelta, formatSeconds, mergeResult } from './core/scoring';
-import type { Comparison } from './core/scoring';
+import { formatSeconds, mergeResult } from './core/scoring';
 import { buildStats } from './core/stats';
 import type { Stats } from './core/stats';
 import { StorageService } from './core/storage.service';
@@ -37,19 +35,10 @@ import { EditorComponent } from './editor/editor.component';
 import type { EditorStateEvent } from './editor/editor.component';
 import { LanguageService } from './i18n/language.service';
 
-interface CompletedResult {
-  keystrokes: number;
-  elapsedMs: number;
-  comparison: Comparison;
-  best: ChallengeResult;
-}
-
 interface GroupView {
   id: GroupId;
   name: string;
   description: string;
-  done: number;
-  total: number;
 }
 
 @Component({
@@ -80,8 +69,15 @@ export class App implements OnDestroy {
       return;
     }
 
-    // The dialog is modal: navigation and restart stay inert while it is open.
-    if (this.statsOpen()) return;
+    // The dialog is modal: navigation and restart stay inert while it is open,
+    // and Tab cycles inside it instead of reaching the page behind.
+    if (this.statsOpen()) {
+      if (event.key === 'Tab') {
+        this.trapDialogFocus(event);
+        event.stopPropagation();
+      }
+      return;
+    }
 
     if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
@@ -108,26 +104,28 @@ export class App implements OnDestroy {
   protected readonly current = signal<ChallengeDefinition | null>(null);
   protected readonly event = signal<EditorStateEvent | null>(null);
   protected readonly completed = signal(false);
-  protected readonly outcome = signal<CompletedResult | null>(null);
   protected readonly modeWarning = signal(false);
-  protected readonly showHint = signal(false);
   protected readonly resetToken = signal(0);
   protected readonly toast = signal('');
   protected readonly storageAvailable = signal(this.storage.storageAvailable);
   protected readonly statsOpen = signal(false);
-
-  protected readonly progress = computed(() => groupProgress(this.results()));
+  protected readonly theme = signal<Theme>('light');
 
   /** Aggregated from the playable challenges, so stale ids never count. */
   protected readonly stats = computed(() => buildStats(playableChallenges(), this.results()));
+
+  /** Single feedback line above the editor (AC-32). */
+  protected readonly statusText = computed(() => {
+    if (this.completed()) return this.i18n.t('task.goalDone');
+    if (this.modeWarning()) return this.i18n.t('result.notNormal');
+    return this.i18n.t('editor.statusIdle');
+  });
 
   protected readonly groups = computed<GroupView[]>(() =>
     GROUPS.map((group) => ({
       id: group,
       name: this.i18n.t(`nav.group.${group}`),
       description: this.i18n.t(`nav.group.${group}.description`),
-      done: this.progress()[group].done,
-      total: this.progress()[group].total,
     })),
   );
 
@@ -144,7 +142,7 @@ export class App implements OnDestroy {
   /**
    * The goal text split at the target cursor, so the preview can draw a caret
    * where the buffer is supposed to end up. Without it the only cue is the
-   * `line, col` label in the corner, which users do not parse.
+   * `line, col` label, which readers do not parse.
    */
   protected readonly goalPreview = computed<{ before: string; after: string } | null>(() => {
     const text = this.targetText();
@@ -165,22 +163,13 @@ export class App implements OnDestroy {
   protected readonly liveKeystrokes = computed(() => this.event()?.keystrokes ?? 0);
   protected readonly liveSeconds = computed(() => formatSeconds(this.event()?.elapsedMs ?? 0));
 
-  protected readonly announcement = computed(() => {
-    const result = this.outcome();
-    if (result) {
-      return `${this.i18n.t('result.pass')} ${this.i18n.t('result.keystrokes')}: ${result.keystrokes}. ${this.i18n.t(
-        'result.time',
-      )}: ${formatSeconds(result.elapsedMs)}s.`;
-    }
-    if (this.modeWarning()) return this.i18n.t('result.notNormal');
-    return this.i18n.t('result.idle');
-  });
-
   constructor() {
     const settings = this.storage.loadSettings();
+    this.theme.set(settings.theme);
     this.results.set(this.storage.loadResults());
     const initial = findChallenge(settings.lastChallengeId) ?? firstChallenge();
     if (initial) this.selectChallenge(initial, false);
+    this.applyTheme();
 
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', this.shortcuts, true);
@@ -217,9 +206,7 @@ export class App implements OnDestroy {
     this.current.set(challenge);
     this.event.set(null);
     this.completed.set(false);
-    this.outcome.set(null);
     this.modeWarning.set(false);
-    this.showHint.set(false);
     this.resetToken.update((token) => token + 1);
 
     if (persist) {
@@ -258,9 +245,7 @@ export class App implements OnDestroy {
     if (!challenge) return;
     this.event.set(null);
     this.completed.set(false);
-    this.outcome.set(null);
     this.modeWarning.set(false);
-    this.showHint.set(false);
     this.resetToken.update((token) => token + 1);
     setTimeout(() => this.editor()?.focus(), 0);
   }
@@ -270,10 +255,20 @@ export class App implements OnDestroy {
     setTimeout(() => this.editor()?.focus(), 0);
   }
 
+  protected toggleTheme(): void {
+    const next: Theme = this.theme() === 'dark' ? 'light' : 'dark';
+    this.theme.set(next);
+    this.applyTheme();
+    this.storage.saveSettings({ ...this.storage.loadSettings(), theme: next });
+    setTimeout(() => this.editor()?.focus(), 0);
+  }
+
   protected resetData(): void {
     this.storage.reset();
     this.results.set({});
     this.i18n.resetToBrowserDefault();
+    this.theme.set('light');
+    this.applyTheme();
     this.toast.set(this.i18n.t('header.resetDone'));
     this.selectChallenge(firstChallenge() ?? CHALLENGES[0], false);
     setTimeout(() => {
@@ -315,18 +310,6 @@ export class App implements OnDestroy {
       : this.i18n.t('stats.secondsValue', { seconds: stats.averageSeconds.toFixed(1) });
   }
 
-  protected keysLabel(value: number): string {
-    return this.i18n.t('stats.keysValue', { keys: value });
-  }
-
-  protected secondsLabel(value: number): string {
-    return this.i18n.t('stats.secondsValue', { seconds: value.toFixed(1) });
-  }
-
-  protected toggleHint(): void {
-    this.showHint.update((value) => !value);
-  }
-
   protected onStateChange(event: EditorStateEvent): void {
     this.event.set(event);
     const challenge = this.current();
@@ -356,46 +339,55 @@ export class App implements OnDestroy {
     const best = mergeResult(this.results()[challenge.id], attempt);
     this.results.update((results) => ({ ...results, [challenge.id]: best }));
     this.storage.saveResult(challenge.id, best);
-
-    this.outcome.set({
-      keystrokes: event.keystrokes,
-      elapsedMs: event.elapsedMs,
-      comparison: compareToPar(challenge, attempt),
-      best,
-    });
   }
 
   protected isCompleted(challenge: ChallengeDefinition): boolean {
     return Boolean(this.results()[challenge.id]);
   }
 
-  protected difficultyDots(value: number): string {
-    return '●'.repeat(value) + '○'.repeat(5 - value);
-  }
-
-  protected keystrokeDelta(value: number): string {
-    return formatDelta(value);
-  }
-
-  protected secondDelta(value: number): string {
-    return formatDelta(value, 1);
-  }
-
   protected challengeTitle(challenge: ChallengeDefinition): string {
     return this.i18n.t(challenge.titleKey);
   }
 
-  protected parLabel(challenge: ChallengeDefinition): string {
-    return this.i18n.t('task.parValue', {
-      keystrokes: challenge.par.keystrokes,
-      seconds: challenge.par.seconds,
-    });
+  private dialogFocusables(): HTMLElement[] {
+    if (typeof document === 'undefined') return [];
+    const dialog = document.querySelector<HTMLElement>('.stats-dialog');
+    if (!dialog) return [];
+    return Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
   }
 
-  protected bestLabel(best: ChallengeResult): string {
-    return this.i18n.t('result.bestValue', {
-      keystrokes: best.bestKeystrokes,
-      seconds: best.bestSeconds.toFixed(1),
-    });
+  /** Keep Tab and Shift+Tab cycling between the first and last dialog focusable. */
+  private trapDialogFocus(event: KeyboardEvent): void {
+    const focusables = this.dialogFocusables();
+    if (focusables.length === 0) return;
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    const outside = !active || !focusables.includes(active);
+
+    if (event.shiftKey) {
+      if (outside || active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+      return;
+    }
+
+    if (outside || active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  private applyTheme(): void {
+    if (typeof document === 'undefined') return;
+    const theme = this.theme();
+    document.documentElement.dataset['theme'] = theme;
+    document.documentElement.style.colorScheme = theme;
   }
 }

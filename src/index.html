@@ -2,9 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      (function () {
+        var theme = 'light';
+        try {
+          var raw = window.localStorage.getItem('viming:v1:settings');
+          if (raw) {
+            var settings = JSON.parse(raw);
+            if (settings && settings.theme === 'dark') theme = 'dark';
+          }
+        } catch {
+          theme = 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <title>Viming</title>
     <base href="/" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
   </head>
   <body>

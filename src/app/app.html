@@ -1,23 +1,15 @@
 <header class="topbar">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true">V</span>
-    <div class="brand-copy">
-      <h1>{{ i18n.t('app.title') }}</h1>
-      <p>{{ i18n.t('app.tagline') }}</p>
-    </div>
-  </div>
-
   <div class="topbar-actions">
+    <button class="stats-button" type="button" aria-haspopup="dialog" (click)="openStats()">
+      {{ i18n.t('header.stats') }}
+    </button>
+    <button class="reset-button" type="button" (click)="resetData()">
+      {{ i18n.t('header.reset') }}
+    </button>
+
     <div class="lang-switch" role="group" [attr.aria-label]="i18n.t('header.language')">
       <button
-        type="button"
-        [class.active]="i18n.lang() === 'en'"
-        [attr.aria-pressed]="i18n.lang() === 'en'"
-        (click)="setLanguage('en')"
-      >
-        EN
-      </button>
-      <button
+        class="lang-option"
         type="button"
         [class.active]="i18n.lang() === 'pt-BR'"
         [attr.aria-pressed]="i18n.lang() === 'pt-BR'"
@@ -25,18 +17,52 @@
       >
         PT-BR
       </button>
+      <button
+        class="lang-option"
+        type="button"
+        [class.active]="i18n.lang() === 'en'"
+        [attr.aria-pressed]="i18n.lang() === 'en'"
+        (click)="setLanguage('en')"
+      >
+        EN
+      </button>
     </div>
+
     <button
-      class="ghost"
+      class="theme-toggle"
       type="button"
-      aria-haspopup="dialog"
-      [attr.aria-label]="i18n.t('header.statsOpen')"
-      (click)="openStats()"
+      [attr.aria-label]="i18n.t('header.theme')"
+      [attr.aria-pressed]="theme() === 'dark'"
+      (click)="toggleTheme()"
     >
-      {{ i18n.t('header.stats') }}
-    </button>
-    <button class="ghost" type="button" (click)="resetData()">
-      {{ i18n.t('header.reset') }}
+      @if (theme() === 'dark') {
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <circle cx="8" cy="8" r="3" />
+          <path
+            d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M13 3l-1.5 1.5M4.5 11.5L3 13"
+          />
+        </svg>
+      } @else {
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" />
+        </svg>
+      }
     </button>
   </div>
 </header>
@@ -52,11 +78,24 @@
 <main class="layout">
   <aside class="sidebar" [attr.aria-label]="i18n.t('nav.groups')">
     <button class="random" type="button" (click)="random()">
-      <span aria-hidden="true">⤨</span>
-      {{ i18n.t('nav.random') }}
+      <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M2 4h3l6 8h3" />
+        <path d="M2 12h3l6-8h3" />
+        <path d="M12 2l2 2-2 2" />
+        <path d="M12 10l2 2-2 2" />
+      </svg>
+      <span>{{ i18n.t('nav.random') }}</span>
     </button>
 
-    <h2>{{ i18n.t('nav.groups') }}</h2>
+    <h2 class="sidebar-title">{{ i18n.t('nav.groups') }}</h2>
 
     @for (group of groups(); track group.id) {
       <section class="group" [class.active]="current()?.group === group.id">
@@ -66,12 +105,11 @@
           [attr.aria-expanded]="current()?.group === group.id"
           (click)="selectGroup(group.id)"
         >
-          <span class="group-letter" aria-hidden="true">{{ group.id }}</span>
-          <span class="group-copy">
+          <span class="group-tile" aria-hidden="true">{{ group.id }}</span>
+          <span class="group-panel">
             <span class="group-name">{{ group.name }}</span>
             <span class="group-desc">{{ group.description }}</span>
           </span>
-          <span class="group-progress">{{ group.done }}/{{ group.total }}</span>
         </button>
 
         @if (current()?.group === group.id) {
@@ -79,18 +117,27 @@
             @for (challenge of currentGroupChallenges(); track challenge.id) {
               <li>
                 <button
+                  class="challenge-item"
                   type="button"
-                  [class.current]="current()?.id === challenge.id"
                   [class.done]="isCompleted(challenge)"
+                  [class.current]="current()?.id === challenge.id"
+                  [attr.aria-current]="current()?.id === challenge.id ? 'true' : null"
+                  [attr.aria-label]="
+                    isCompleted(challenge)
+                      ? challengeTitle(challenge) + ', ' + i18n.t('nav.completed')
+                      : null
+                  "
                   (click)="selectChallenge(challenge)"
                 >
-                  <span class="check" aria-hidden="true">{{
-                    isCompleted(challenge) ? '✓' : '·'
-                  }}</span>
-                  <span class="challenge-name">{{ challengeTitle(challenge) }}</span>
-                  <span class="dots" aria-hidden="true">{{
-                    difficultyDots(challenge.difficulty)
-                  }}</span>
+                  <span class="chip">{{ challenge.targetCommand }}</span>
+                  <span class="challenge-panel">
+                    <span class="challenge-title">{{ challengeTitle(challenge) }}</span>
+                    <span class="dots" aria-hidden="true">
+                      @for (index of [1, 2, 3, 4, 5]; track index) {
+                        <span class="dot" [class.filled]="index <= challenge.difficulty"></span>
+                      }
+                    </span>
+                  </span>
                 </button>
               </li>
             }
@@ -102,160 +149,104 @@
 
   <section class="stage">
     @if (current(); as challenge) {
-      <article class="panel task-panel">
-        <div class="panel-head">
-          <div>
-            <span class="eyebrow">
-              {{ i18n.t('common.group') }} {{ challenge.group }} ·
-              {{ i18n.t('common.challenge') }}
-            </span>
-            <h2>{{ challengeTitle(challenge) }}</h2>
-          </div>
-          <div class="badges">
-            <span class="badge command">
-              {{ i18n.t('task.command') }}: {{ challenge.targetCommand }}
-            </span>
-            <span class="badge">{{ i18n.t('task.par') }}: {{ parLabel(challenge) }}</span>
-          </div>
-        </div>
+      <h1 class="stage-title">{{ i18n.t('common.group') }} {{ challenge.group }}</h1>
+      <h2 class="subtitle">
+        {{ i18n.t('task.exercise', { title: challengeTitle(challenge) }) }}
+      </h2>
 
-        <p class="task-copy">{{ i18n.t(challenge.taskKey) }}</p>
+      <p class="bar">
+        {{ i18n.t('task.bar', { instruction: i18n.t(challenge.taskKey) }) }}
+      </p>
 
-        @if (challenge.hintKey) {
-          <button class="link" type="button" (click)="toggleHint()">
-            {{ showHint() ? i18n.t('task.hideHint') : i18n.t('task.showHint') }}
-          </button>
-          @if (showHint()) {
-            <p class="hint">{{ i18n.t(challenge.hintKey) }}</p>
-          }
+      <div class="goal" [class.success]="completed()">
+        @if (targetCursor(); as cursor) {
+          <span class="goal-label">
+            {{ i18n.t('task.goalLabel', { line: cursor.line + 1, col: cursor.ch + 1 }) }}
+          </span>
+        } @else {
+          <span class="goal-label">{{ i18n.t('task.goal') }}</span>
         }
-
-        <div class="goal" [class.success]="completed()" [class.attention]="modeWarning()">
-          <div class="goal-head">
-            <span>{{ i18n.t('task.goal') }}</span>
-            @if (targetCursor(); as cursor) {
-              <span class="goal-cursor"> line {{ cursor.line + 1 }}, col {{ cursor.ch + 1 }} </span>
-            }
-          </div>
-          @if (targetText() !== null) {
-            @if (goalPreview(); as goal) {
-              <pre
-                class="goal-text"
-              ><span>{{ goal.before }}</span><span class="goal-caret" aria-hidden="true"></span><span>{{ goal.after }}</span></pre>
-            }
-          }
-          <p class="goal-help">
-            @if (completed()) {
-              <span class="goal-mark" aria-hidden="true">✓</span>
-              {{ i18n.t('task.goalDone') }}
-            } @else if (modeWarning()) {
-              {{ i18n.t('result.notNormal') }}
-            } @else if (targetText() !== null) {
-              {{ i18n.t('task.goalHint') }}
-            } @else {
-              {{ i18n.t('task.noGoal') }}
-            }
-          </p>
-        </div>
-      </article>
+        <pre
+          class="goal-inner"
+        >@if (goalPreview(); as goal) {<span>{{ goal.before }}</span><span class="goal-caret" aria-hidden="true"></span><span>{{ goal.after }}</span>}</pre>
+      </div>
 
       <nav class="stage-nav" [attr.aria-label]="i18n.t('common.challenge')">
         <button
           type="button"
           [disabled]="!neighbours().previous"
           aria-keyshortcuts="Alt+ArrowLeft"
+          [attr.aria-label]="i18n.t('nav.prev')"
+          [attr.title]="i18n.t('nav.prev')"
           (click)="previous()"
         >
-          <span>{{ i18n.t('nav.prev') }}</span>
-          <kbd class="nav-key">Alt+←</kbd>
+          ALT + ←
         </button>
-        <button type="button" aria-keyshortcuts="Alt+R" (click)="restart()">
-          <span>{{ i18n.t('nav.restart') }}</span>
-          <kbd class="nav-key">Alt+R</kbd>
+        <button
+          type="button"
+          aria-keyshortcuts="Alt+R"
+          [attr.aria-label]="i18n.t('nav.restart')"
+          [attr.title]="i18n.t('nav.restart')"
+          (click)="restart()"
+        >
+          ALT + R
         </button>
         <button
           type="button"
           [disabled]="!neighbours().next"
           aria-keyshortcuts="Alt+ArrowRight"
+          [attr.aria-label]="i18n.t('nav.next')"
+          [attr.title]="i18n.t('nav.next')"
           (click)="next()"
         >
-          <span>{{ i18n.t('nav.next') }}</span>
-          <kbd class="nav-key">Alt+→</kbd>
+          ALT + →
         </button>
       </nav>
 
-      <div class="editor-shell">
-        <app-editor
-          [initial]="challenge.initial"
-          [resetToken]="resetToken()"
-          [label]="i18n.t('editor.label')"
-          (stateChange)="onStateChange($event)"
-        />
+      <p class="status" aria-live="polite">{{ statusText() }}</p>
+
+      <div class="editor-frame">
+        <span class="editor-caption">{{ i18n.t('editor.buffer') }}</span>
+        <div class="editor-body">
+          <app-editor
+            [initial]="challenge.initial"
+            [resetToken]="resetToken()"
+            [label]="i18n.t('editor.buffer')"
+            (stateChange)="onStateChange($event)"
+          />
+        </div>
       </div>
-      <p class="editor-help">{{ i18n.t('editor.help') }}</p>
-
-      <article class="panel result-panel" [class.success]="completed()">
-        <div class="panel-head">
-          <h2>{{ i18n.t('result.title') }}</h2>
-          @if (completed()) {
-            <span class="pass-badge">{{ i18n.t('result.pass') }}</span>
-          }
-        </div>
-
-        <div class="stats">
-          <div class="stat">
-            <span>{{ i18n.t('result.keystrokes') }}</span>
-            <strong>{{ liveKeystrokes() }}</strong>
-          </div>
-          <div class="stat">
-            <span>{{ i18n.t('result.time') }}</span>
-            <strong>{{ liveSeconds() }}s</strong>
-          </div>
-          <div class="stat">
-            <span>{{ i18n.t('result.par') }}</span>
-            <strong>{{ challenge.par.keystrokes }} / {{ challenge.par.seconds }}s</strong>
-          </div>
-
-          @if (outcome(); as result) {
-            <div class="stat" [class.good]="result.comparison.keystrokesDelta <= 0">
-              <span>{{ i18n.t('result.keystrokesDelta') }}</span>
-              <strong>{{ keystrokeDelta(result.comparison.keystrokesDelta) }}</strong>
-            </div>
-            <div class="stat" [class.good]="result.comparison.secondsDelta <= 0">
-              <span>{{ i18n.t('result.timeDelta') }}</span>
-              <strong>{{ secondDelta(result.comparison.secondsDelta) }}s</strong>
-            </div>
-            <div class="stat">
-              <span>{{ i18n.t('result.best') }}</span>
-              <strong>{{ bestLabel(result.best) }}</strong>
-            </div>
-            <div class="stat">
-              <span>{{ i18n.t('result.attempts') }}</span>
-              <strong>{{ result.best.attempts }}</strong>
-            </div>
-          }
-        </div>
-
-        <p class="announcement" aria-live="polite">{{ announcement() }}</p>
-        @if (modeWarning()) {
-          <p class="warning">{{ i18n.t('result.notNormal') }}</p>
-        }
-      </article>
     }
   </section>
+
+  <aside class="results">
+    <h2 class="results-title">{{ i18n.t('result.title') }}</h2>
+    @if (current(); as challenge) {
+      <div class="result-cards">
+        <div class="result-card">
+          <span>{{ i18n.t('result.keystrokes') }}:</span>
+          <strong>{{ liveKeystrokes() }}</strong>
+        </div>
+        <div class="result-card">
+          <span>{{ i18n.t('result.time') }}:</span>
+          <strong>{{ liveSeconds() }}s</strong>
+        </div>
+        <div class="result-card">
+          <span>{{ i18n.t('result.par') }}:</span>
+          <strong>{{ challenge.par.keystrokes }} / {{ challenge.par.seconds }}s</strong>
+        </div>
+      </div>
+    }
+  </aside>
 </main>
 
 @if (statsOpen()) {
-  <div class="stats-backdrop">
+  <div class="dialog-backdrop">
     <section class="stats-dialog" role="dialog" aria-modal="true" aria-labelledby="stats-title">
-      <header class="stats-head">
-        <div>
-          <span class="eyebrow">{{ i18n.t('stats.eyebrow') }}</span>
-          <h2 id="stats-title">{{ i18n.t('stats.title') }}</h2>
-        </div>
+      <header class="dialog-head">
         <button
           #statsClose
-          class="stats-close"
+          class="dialog-close"
           type="button"
           [attr.aria-label]="i18n.t('stats.close')"
           (click)="closeStats()"
@@ -264,14 +255,18 @@
         </button>
       </header>
 
-      @if (stats(); as s) {
-        <div class="stats-overview">
-          <div class="overview-numbers">
-            <strong>{{ s.percent }}%</strong>
-            <span>{{ i18n.t('stats.progress', { done: s.completed, total: s.total }) }}</span>
+      <div class="dialog-body">
+        <h2 id="stats-title" class="dialog-title">{{ i18n.t('stats.title') }}</h2>
+
+        @if (stats(); as s) {
+          <div class="stats-summary">
+            <strong class="stats-percent">{{ s.percent }}%</strong>
+            <span class="stats-count">
+              {{ i18n.t('stats.progress', { done: s.completed, total: s.total }) }}
+            </span>
           </div>
           <div
-            class="overview-bar"
+            class="stats-bar"
             role="progressbar"
             aria-valuemin="0"
             aria-valuemax="100"
@@ -279,65 +274,39 @@
           >
             <span [style.width.%]="s.percent"></span>
           </div>
-        </div>
 
-        @if (s.completed === 0) {
-          <p class="stats-empty">{{ i18n.t('stats.empty') }}</p>
+          <div class="stats-cards">
+            <div class="stats-card">
+              <span>{{ i18n.t('stats.attempts') }}</span>
+              <strong>{{ s.attempts }}</strong>
+            </div>
+            <div class="stats-card">
+              <span>{{ i18n.t('stats.averageKeystrokes') }}</span>
+              <strong>{{ averageKeysLabel(s) }}</strong>
+            </div>
+            <div class="stats-card">
+              <span>{{ i18n.t('stats.averageSeconds') }}</span>
+              <strong>{{ averageSecondsLabel(s) }}</strong>
+            </div>
+          </div>
+
+          <h3 class="stats-subtitle">{{ i18n.t('stats.byGroup') }}</h3>
+
+          <ul class="group-stats">
+            @for (group of s.groups; track group.group) {
+              <li class="group-stat">
+                <span class="group-stat-tile" aria-hidden="true">{{ group.group }}</span>
+                <span class="group-stat-name">{{ i18n.t('nav.group.' + group.group) }}</span>
+                <span class="group-stat-count">{{ group.done }}/{{ group.total }}</span>
+                <span class="group-stat-bar" aria-hidden="true">
+                  <span [style.width.%]="group.percent"></span>
+                </span>
+                <span class="group-stat-percent">{{ group.percent }}%</span>
+              </li>
+            }
+          </ul>
         }
-
-        <div class="stats-grid">
-          <div class="stats-card">
-            <span>{{ i18n.t('stats.completed') }}</span>
-            <strong>{{ s.completed }}/{{ s.total }}</strong>
-          </div>
-          <div class="stats-card">
-            <span>{{ i18n.t('stats.attempts') }}</span>
-            <strong>{{ s.attempts }}</strong>
-          </div>
-          <div class="stats-card">
-            <span>{{ i18n.t('stats.averageKeystrokes') }}</span>
-            <strong>{{ averageKeysLabel(s) }}</strong>
-          </div>
-          <div class="stats-card">
-            <span>{{ i18n.t('stats.averageSeconds') }}</span>
-            <strong>{{ averageSecondsLabel(s) }}</strong>
-          </div>
-        </div>
-
-        <div class="stats-highlights">
-          <div class="stats-highlight">
-            <span>{{ i18n.t('stats.fastest') }}</span>
-            @if (s.fastest; as fastest) {
-              <strong>{{ secondsLabel(fastest.value) }} · {{ fastest.command }}</strong>
-            } @else {
-              <strong>—</strong>
-            }
-          </div>
-          <div class="stats-highlight">
-            <span>{{ i18n.t('stats.fewestKeys') }}</span>
-            @if (s.fewestKeys; as leanest) {
-              <strong>{{ keysLabel(leanest.value) }} · {{ leanest.command }}</strong>
-            } @else {
-              <strong>—</strong>
-            }
-          </div>
-        </div>
-
-        <h3>{{ i18n.t('stats.byGroup') }}</h3>
-        <ul class="group-stats">
-          @for (group of s.groups; track group.group) {
-            <li>
-              <span class="group-stats-letter" aria-hidden="true">{{ group.group }}</span>
-              <span class="group-stats-name">{{ i18n.t('nav.group.' + group.group) }}</span>
-              <span class="group-stats-count">{{ group.done }}/{{ group.total }}</span>
-              <span class="group-stats-bar" aria-hidden="true">
-                <span [style.width.%]="group.percent"></span>
-              </span>
-              <span class="group-stats-percent">{{ group.percent }}%</span>
-            </li>
-          }
-        </ul>
-      }
+      </div>
     </section>
   </div>
 }

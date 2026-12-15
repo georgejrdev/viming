@@ -54,7 +54,7 @@ test('every challenge is solvable with its intended keys', async ({ page }) => {
     await sendSequence(page, sequence);
     await page.waitForTimeout(100);
 
-    const passed = await page.locator('.pass-badge').isVisible();
+    const passed = await page.locator('.goal.success').isVisible();
     if (!passed) {
       const snapshot = await page.evaluate(() =>
         (

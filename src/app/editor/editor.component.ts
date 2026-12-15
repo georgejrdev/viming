@@ -47,9 +47,8 @@ installTagTextObjects();
         min-width: 0;
       }
       .editor-host {
-        height: 100%;
         overflow: hidden;
-        border-radius: 0.75rem;
+        border-radius: 0;
       }
     `,
   ],
@@ -87,26 +86,28 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     }),
     EditorView.theme({
       '&': {
-        height: '100%',
-        fontSize: '15px',
-        backgroundColor: 'var(--editor-bg, #0f172a)',
-        color: 'var(--editor-fg, #e2e8f0)',
+        height: 'auto',
+        fontSize: '12px',
+        fontFamily: 'var(--editor-font)',
+        backgroundColor: 'var(--control)',
+        color: 'var(--text)',
       },
       '.cm-content': {
-        fontFamily: '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace',
-        padding: '0.75rem 0',
-        caretColor: '#f8fafc',
+        fontFamily: 'var(--editor-font)',
+        padding: '0.5rem 0',
+        caretColor: 'var(--text)',
       },
       '.cm-gutters': {
-        backgroundColor: 'var(--editor-bg, #0f172a)',
-        color: '#64748b',
+        backgroundColor: 'var(--control)',
+        color: 'var(--text)',
         border: 'none',
       },
-      '.cm-activeLine': { backgroundColor: 'rgba(148, 163, 184, 0.08)' },
-      '.cm-activeLineGutter': { backgroundColor: 'rgba(148, 163, 184, 0.08)' },
+      '.cm-activeLine': { backgroundColor: 'var(--goal-inner)' },
+      '.cm-activeLineGutter': { backgroundColor: 'var(--goal-inner)' },
       '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
-        backgroundColor: 'rgba(56, 189, 248, 0.25)',
+        backgroundColor: 'var(--focus)',
       },
+      '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
       '&.cm-focused': { outline: 'none' },
     }),
     vim({ status: false }),

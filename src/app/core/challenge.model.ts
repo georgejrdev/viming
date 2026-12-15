@@ -91,7 +91,10 @@ export type ResultsMap = Record<string, ChallengeResult>;
 
 export type Language = 'en' | 'pt-BR';
 
+export type Theme = 'light' | 'dark';
+
 export interface Settings {
   lang: Language | null;
   lastChallengeId: string | null;
+  theme: Theme;
 }
