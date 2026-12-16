@@ -145,6 +145,16 @@ export const SPECIAL: Record<string, string> = {
 };
 
 const TOKEN = /^<[A-Za-z-]+>$/;
+const PROMPT_KEYS = new Set([':', '/', '?']);
+
+/**
+ * True when the sequence opens the vim ex/search prompt (`:`, `/` or `?`) as
+ * its first key. Those are the challenges that hit the known prompt race.
+ */
+export function opensPrompt(sequence: string): boolean {
+  const first = sequence.split(/(<[A-Za-z-]+>)/g).filter(Boolean)[0];
+  return first !== undefined && !TOKEN.test(first) && PROMPT_KEYS.has(first[0]);
+}
 
 export async function sendSequence(page: Page, sequence: string): Promise<void> {
   const parts = sequence.split(/(<[A-Za-z-]+>)/g).filter(Boolean);
