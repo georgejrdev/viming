@@ -24,6 +24,7 @@ export const ptBR = {
   'stats.byGroup': 'Progresso por grupo',
   'stats.keysValue': '{keys} teclas',
   'stats.secondsValue': '{seconds}s',
+  'stats.source': 'Código-fonte',
 
   'nav.groups': 'Grupos',
   'nav.group.A': 'Fundamentos',

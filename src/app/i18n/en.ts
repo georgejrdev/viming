@@ -23,6 +23,7 @@ export const en = {
   'stats.byGroup': 'Progress by group',
   'stats.keysValue': '{keys} keys',
   'stats.secondsValue': '{seconds}s',
+  'stats.source': 'Source code',
 
   'nav.groups': 'Groups',
   'nav.group.A': 'Fundamentals',

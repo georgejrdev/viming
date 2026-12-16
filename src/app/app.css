@@ -612,6 +612,21 @@
   padding: 16px;
 }
 
+.dialog-footer {
+  padding: 0 16px 16px;
+}
+
+.dialog-footer .source-link {
+  color: var(--text);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-underline-offset: 2px;
+}
+
+.dialog-footer .source-link:hover {
+  background: var(--hover);
+}
+
 .dialog-title {
   margin: 0 0 8px;
   font-size: 36px;

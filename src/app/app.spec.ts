@@ -225,6 +225,20 @@ describe('App shell', () => {
     expect(dialog?.textContent).not.toContain('Completed');
   });
 
+  it('links the published source from the statistics footer (AC-51)', async () => {
+    useEnglish();
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('.stats-button')?.click();
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('.dialog-footer .source-link');
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toBe('https://github.com/georgejrdev/viming');
+    expect(link?.textContent?.trim()).toBe('Source code');
+  });
+
   it('focuses the close button and returns focus to the trigger (AC-31)', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
