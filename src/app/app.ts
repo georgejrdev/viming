@@ -203,6 +203,10 @@ export class App implements OnDestroy {
 
   protected selectChallenge(challenge: ChallengeDefinition, persist = true): void {
     if (!isPlayable(challenge)) return;
+    // Close the editor's keyboard gate before the signals change: the new
+    // document is installed by an effect, and keys typed in between would
+    // otherwise be applied to the previous document and vim state.
+    this.editor()?.beginReset();
     this.current.set(challenge);
     this.event.set(null);
     this.completed.set(false);
@@ -215,8 +219,6 @@ export class App implements OnDestroy {
         lastChallengeId: challenge.id,
       });
     }
-
-    setTimeout(() => this.editor()?.focus(), 0);
   }
 
   protected selectGroup(group: GroupId): void {

@@ -24,6 +24,15 @@ export interface EditorStateEvent {
   elapsedMs: number;
 }
 
+/** The parts of a `keydown` that vim needs, kept for the replay. */
+interface BufferedKey {
+  key: string;
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+}
+
 const BLOCKED_KEYS = new Set([
   'ArrowLeft',
   'ArrowRight',
@@ -68,6 +77,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
   private keystrokes = 0;
   private frozen = false;
   private suppress = true;
+  private queued: BufferedKey[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly keydown = (event: KeyboardEvent) => this.onKeydown(event);
   private readonly blockMouse = (event: MouseEvent) => this.onMouse(event);
@@ -162,6 +172,21 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     this.stopTimer();
   }
 
+  /**
+   * Closes the keyboard gate before a challenge switch.
+   *
+   * `selectChallenge` updates its signals immediately, but the new document is
+   * installed later, when this component's effect runs. Keys typed in that
+   * window used to reach the *previous* document and vim state. They are
+   * captured here and replayed once the reset is complete, and the host
+   * advertises the state so tests can wait for the editor to be ready.
+   */
+  beginReset(): void {
+    this.suppress = true;
+    this.queued.length = 0;
+    this.host().nativeElement.dataset['vimReady'] = 'false';
+  }
+
   private createState(initial: InitialState): EditorState {
     const anchor = this.offsetOf(initial.text, initial.cursor);
     const head = initial.selection ? this.offsetOf(initial.text, initial.selection.head) : anchor;
@@ -180,6 +205,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     if (!view) return;
 
     this.suppress = true;
+    this.host().nativeElement.dataset['vimReady'] = 'false';
     this.stopTimer();
     this.frozen = false;
     this.startedAt = null;
@@ -212,29 +238,65 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
       if (seed.mode === 'redo') undo(view);
     }
 
+    queueMicrotask(() => this.finishInitial(view, initial));
+  }
+
+  private finishInitial(view: EditorView, initial: InitialState): void {
     const cursor = initial.cursor;
-    queueMicrotask(() => {
-      const cm = getCM(view);
-      if (cm) {
-        // The vim state lives on the CodeMirror adapter, which survives
-        // `setState`. Escape clears any pending operator, count or multi-key
-        // status left over from the previous challenge.
-        Vim.handleKey(cm, '<Esc>', 'user');
-        if (initial.selection) {
-          cm.setSelection(initial.selection.anchor, initial.selection.head);
-        } else {
-          cm.setCursor(cursor.line, cursor.ch);
-        }
-        cm.focus();
+    const cm = getCM(view);
+    if (cm) {
+      // The vim state lives on the CodeMirror adapter, which survives
+      // `setState`. Escape clears any pending operator, count or multi-key
+      // status left over from the previous challenge.
+      Vim.handleKey(cm, '<Esc>', 'user');
+      if (initial.selection) {
+        cm.setSelection(initial.selection.anchor, initial.selection.head);
       } else {
-        view.focus();
+        cm.setCursor(cursor.line, cursor.ch);
       }
-      this.suppress = false;
-      this.emitSnapshot();
-    });
+      cm.focus();
+    } else {
+      view.focus();
+    }
+
+    // Reopen the gate only once the new document, cursor, vim state and focus
+    // are in place, then replay whatever the user typed while it was closed.
+    this.suppress = false;
+    this.flushQueued(view);
+    this.host().nativeElement.dataset['vimReady'] = 'true';
+    this.emitSnapshot();
+  }
+
+  /**
+   * Replays the keys captured while the gate was closed.
+   *
+   * The buffer is drained before anything is dispatched, so a replayed event
+   * cannot be captured again: `suppress` is already false when it arrives.
+   */
+  private flushQueued(view: EditorView): void {
+    if (this.queued.length === 0) return;
+    const keys = this.queued.splice(0, this.queued.length);
+    for (const key of keys) {
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }),
+      );
+    }
   }
 
   private onKeydown(event: KeyboardEvent): void {
+    if (this.suppress) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.queued.push({
+        key: event.key,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        altKey: event.altKey,
+        metaKey: event.metaKey,
+      });
+      return;
+    }
+
     if (BLOCKED_KEYS.has(event.key)) {
       event.preventDefault();
       event.stopPropagation();
