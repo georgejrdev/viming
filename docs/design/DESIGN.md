@@ -7,15 +7,34 @@ medidas, os estados e as decisões de interação que sustentam a tela.
   AC-24..AC-42).
 - **Log de decisões de engenharia**: `docs/spec/Kickoff.md` (Rodada 6, D39–D68 e
   erratas).
-- **Notas para quem usa**: `docs/for_peoples/`.
+- **Notas para quem usa**: `docs/human_guide/`.
 
 O desenho de referência é o arquivo Figma `Viming`
 (`6AYBwPs1M3wUeQzNBHCTL8`). Onde o Figma e este documento divergirem, vale o
 Figma; onde o Figma é silencioso, vale a decisão registrada no `Kickoff.md`.
 
----
+## Figma
 
-## 1. Princípios
+| Name   | Link                                                       | Scope                                       | Status |
+| ------ | ---------------------------------------------------------- | ------------------------------------------- | ------ |
+| Viming | https://www.figma.com/design/6AYBwPs1M3wUeQzNBHCTL8/Viming | Whole application UI, light and dark themes | active |
+
+The file is a high-fidelity wireframe in rectangles and text: no component library, no published variables or styles, and no bitmap assets. The two icons (shuffle and theme) are empty rectangles and are drawn as inline SVGs. Frames were read in Round 6 of `docs/spec/Kickoff.md`; the page is `0:1`.
+
+| Frame                                     | Node ID | Scope    | Fidelity status | Anchors (expected → measured)                                              |
+| ----------------------------------------- | ------- | -------- | --------------- | -------------------------------------------------------------------------- |
+| / Light mode (light mode is default mode) | 4:8     | in scope | pending         | topbar 64 → 64; columns 320/640/320 → 320/640/320; stage content 544 → 544 |
+| / Light mode - group expanded             | 18:2    | in scope | pending         | item 256×24 → 256×24; pitch 28 → 28; list cap 220 → 220                    |
+| / Light mode - estatísticas               | 18:505  | in scope | pending         | dialog 720 → 720; head 48 → 48; progress bar 688×8 → 688×8                 |
+| / Dark mode                               | 15:279  | in scope | pending         | same geometry as Light mode; dark tokens per `docs/design/TOKENS.md`       |
+| / Dark mode - group expanded              | 18:274  | in scope | pending         | same geometry as Light mode - group expanded; dark tokens                  |
+| / Dark mode - estatísticas                | 18:848  | in scope | pending         | same geometry as Light mode - estatísticas; dark tokens                    |
+
+Fidelity stays `pending` until the user confirms a frame as `verified`; the layout errata of 2026-12-14 (D55–D68 in `docs/spec/Kickoff.md`) are approved deviations from the pixel, not pending work.
+
+## Decisions
+
+### 1. Princípios
 
 1. **O estado final é a resposta.** O app valida buffer, cursor e seleção; a
    interface mostra exatamente esse estado-alvo, não uma descrição dele.
@@ -34,7 +53,7 @@ Figma; onde o Figma é silencioso, vale a decisão registrada no `Kickoff.md`.
 
 ---
 
-## 2. Visão geral da tela
+### 2. Visão geral da tela
 
 Referência de desenho: **1280×832**. Topbar de **64px** e três colunas de
 **320 / 640 / 320**, centralizadas com largura máxima de 1280px. O app ocupa
@@ -59,7 +78,7 @@ excede a altura disponível; a coluna de grupos nunca passa da altura do monitor
 └───────────────┴────────────────────────────────┴─────────────────┘
 ```
 
-### 2.1 Topbar
+#### 2.1 Topbar
 
 Sem marca e sem tagline. Cluster alinhado à direita, 8px entre controles e 16px
 de padding lateral:
@@ -79,7 +98,7 @@ idioma usam colunas iguais e têm sempre o mesmo tamanho; o selecionado usa
 alterar a caixa) e o não selecionado usa `--control` sem borda
 (`#AFAFAF`/`#D9D9D9` no claro; `#000`/`#333` no escuro).
 
-### 2.2 Barra lateral
+#### 2.2 Barra lateral
 
 320px, fundo da página, divisória interna à direita de 1px e padding 32 (o
 padding direito fica reservado ao gutter da barra de rolagem, preservando os
@@ -105,7 +124,7 @@ Estados do item:
 | Atual     | contorno interno de 2px + `aria-current="true"`                                    |
 | Concluído | chip invertido (`--text` no fundo, `--bg` no texto) + `aria-label` com "Concluído" |
 
-### 2.3 Palco
+#### 2.3 Palco
 
 640px, padding 48, coluna de conteúdo de 544px. Ordem fixa:
 
@@ -132,7 +151,7 @@ Estados do item:
 
 O editor mantém o foco ao trocar de desafio, idioma, tema ou grupo.
 
-### 2.4 Coluna de resultados
+#### 2.4 Coluna de resultados
 
 320px, padding 48, divisória interna à esquerda de 1px separando do palco,
 título **Resultados** de 24px e três cartões 224×54 coloridos (`--result-1`,
@@ -143,7 +162,7 @@ sem divisórias entre eles: **Teclas:**, **Tempo:** e **Par:**, com valor em
 Não existem delta contra o par, melhor resultado, tentativas nem selo de
 concluído. O par aparece apenas como valor de referência.
 
-### 2.5 Diálogo de estatísticas
+#### 2.5 Diálogo de estatísticas
 
 Sobreposição modal de 720px de largura, altura pelo conteúdo, centrada, sem
 borda externa e com fundo desfocado (`backdrop-filter: blur(3px)`):
@@ -162,9 +181,9 @@ o diálogo mostra `0%`, `0 de 124 desafios`, `0` tentativas, médias `—` e lin
 
 ---
 
-## 3. Sistema visual
+### 3. Sistema visual
 
-### 3.1 Tema
+#### 3.1 Tema
 
 Claro é o padrão. O escuro é escolha do usuário, aplicada por
 `data-theme="dark"` em `<html>` e persistida em `viming:v1:settings` sob
@@ -172,7 +191,7 @@ Claro é o padrão. O escuro é escolha do usuário, aplicada por
 `color-scheme`) antes do primeiro paint; ausência de chave, JSON inválido ou
 storage bloqueado caem em `light`. O app **não** segue `prefers-color-scheme`.
 
-### 3.2 Cores
+#### 3.2 Cores
 
 Tokens semânticos em `src/styles.css`. Nenhuma cor fora desta tabela aparece na
 interface (exceto `transparent`); o CSS de componente usa só `var(--token)`.
@@ -212,7 +231,7 @@ têm sempre o mesmo tamanho. `--selected-fg` não existe mais. O verde de sucess
 (`--result-1`) só aparece com conclusão real; o aviso de modo é textual e nunca
 depende de cor.
 
-### 3.3 Tipografia
+#### 3.3 Tipografia
 
 Duas famílias OFL, self-hosted em woff2 (`latin` + `latin-ext`, subsets) e
 servidas de `/fonts`; nenhuma requisição a CDN em runtime. Fallbacks só para
@@ -231,7 +250,7 @@ falha de carregamento: `Georgia, serif` e `ui-monospace, monospace`.
 | Valores do diálogo                     | Source Serif 4 | 900     | 16px      | 0        |
 | Editor, prévia do objetivo, "Buffer"   | Fragment Mono  | 400     | 12px      | 0        |
 
-### 3.4 Forma e espaçamento
+#### 3.4 Forma e espaçamento
 
 Raios: **0** em todos os retângulos do desenho. Métricas fixas:
 
@@ -260,9 +279,9 @@ externa preservada do Figma.
 
 ---
 
-## 4. Componentes e estados
+### 4. Componentes e estados
 
-### 4.1 Caixa do objetivo
+#### 4.1 Caixa do objetivo
 
 É o componente central. Mostra `Objetivo (line X, col Y)` e o buffer-alvo com o
 caret na posição final.
@@ -280,7 +299,7 @@ Regras:
 - O caret divide o texto no offset do cursor-alvo e pisca em `steps(1, end)`;
   com `prefers-reduced-motion`, fica estático e visível.
 
-### 4.2 Navegação do desafio
+#### 4.2 Navegação do desafio
 
 - Três botões com 32px de altura, largura pelo texto e padding lateral de 12px,
   com o atalho como texto visível (`ALT + ←`, `ALT + R`,
@@ -288,14 +307,14 @@ Regras:
 - A ação fica em `aria-label` e `title`; `aria-keyshortcuts` é preservado.
 - Anterior e próximo desabilitam nas pontas da trilha; reiniciar nunca.
 
-### 4.3 Linha de status
+#### 4.3 Linha de status
 
 - Sempre presente, 16px, `aria-live="polite"`.
 - Três mensagens: ociosa ("Edite a entrada abaixo para completar o desafio"),
   concluída (`task.goalDone`) e aviso de modo (`result.notNormal`).
 - É o único canal de anúncio; o painel de resultado não tem `aria-live`.
 
-### 4.4 Diálogo de estatísticas
+#### 4.4 Diálogo de estatísticas
 
 - Abre pelo botão **Estatísticas**, com foco inicial no ✕.
 - Fecha por `Esc` e pelo ✕; clique no fundo é inerte (elemento não focável).
@@ -305,7 +324,7 @@ Regras:
 - Números vêm só de desafios que ainda existem; ids obsoletos são ignorados.
 - Percentual arredondado, médias em uma casa decimal, `—` quando não há dado.
 
-### 4.5 Barra lateral de grupos
+#### 4.5 Barra lateral de grupos
 
 - Grupo ativo: contorno interno de 2px no tile; o painel continua legível.
 - Item atual: contorno interno + `aria-current="true"`.
@@ -315,9 +334,9 @@ Regras:
 
 ---
 
-## 5. Interação e acessibilidade
+### 5. Interação e acessibilidade
 
-### 5.1 Teclado
+#### 5.1 Teclado
 
 - O editor recebe foco ao carregar, ao trocar de desafio, idioma, tema ou grupo.
 - Setas, Page Up/Down, arrastar e clique não movem o cursor; clicar devolve o
@@ -327,18 +346,18 @@ Regras:
 - `Esc` fecha o diálogo quando aberto; fora dele pertence ao Vim.
 - Composição de IME não conta tecla nem inicia o cronômetro.
 
-### 5.2 Foco
+#### 5.2 Foco
 
 - `:focus-visible` recebe contorno de 2px em `--focus`.
 - Diálogo: foco inicial, armadilha de `Tab`, devolução ao gatilho.
 - Botões desabilitados não recebem foco.
 
-### 5.3 Movimento
+#### 5.3 Movimento
 
 - A única animação contínua é o caret do objetivo.
 - `prefers-reduced-motion: reduce` desliga animações e transições.
 
-### 5.4 Idioma
+#### 5.4 Idioma
 
 - Inglês e pt-BR com o mesmo conjunto de chaves (teste de paridade).
 - Padrão pelo navegador (`pt*` → pt-BR, resto → inglês); escolha salva vence.
@@ -346,7 +365,7 @@ Regras:
 
 ---
 
-## 6. Responsividade
+### 6. Responsividade
 
 | Faixa     | Layout                                                                                          |
 | --------- | ----------------------------------------------------------------------------------------------- |
@@ -364,7 +383,7 @@ otimização.
 
 ---
 
-## 7. O que saiu do desenho anterior
+### 7. O que saiu do desenho anterior
 
 Removido por decisão do redesign (o design é a fonte da verdade):
 
@@ -382,7 +401,7 @@ anunciado pela linha de status e reforçado pelo verde da caixa do objetivo.
 
 ---
 
-## 8. Verificação de design
+### 8. Verificação de design
 
 O desenho é verificado por testes, não por inspeção:
 
@@ -403,7 +422,7 @@ O desenho é verificado por testes, não por inspeção:
 
 ---
 
-## 9. Diretrizes para evoluir
+### 9. Diretrizes para evoluir
 
 - **Não introduza um segundo canal de estado.** Estenda a linha de status ou a
   caixa do objetivo; não crie banner.
