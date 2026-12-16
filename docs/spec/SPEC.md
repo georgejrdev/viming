@@ -1,7 +1,7 @@
 # viming — Especificação
 
-**Status:** aprovado — emenda de design aprovada em 2026-12-11; errata de layout de 2026-12-14 registrada e confirmada pelo usuário
-**Last updated:** 2026-12-14
+**Status:** aprovado — emenda de design aprovada em 2026-12-11; errata de layout de 2026-12-14 confirmada; emenda de entrega aprovada em 2026-12-15; errata de entrega de 2026-12-16 aprovada (e2e informativo)
+**Last updated:** 2026-12-16
 
 > **Emenda de 2026-12-11 — redesign da interface (aprovada).** O layout, a
 > paleta, a tipografia e a copy da interface passam a seguir o arquivo Figma
@@ -26,6 +26,13 @@
 > **Ajustes de viewport de 2026-12-14:** o app ocupa exatamente a largura e a
 > altura do viewport; cada coluna rola internamente e a coluna de grupos não se
 > estende além do monitor. Decisão D68 e AC-42; log na Errata 6 do `Kickoff.md`.
+>
+> **Emenda de entrega de 2026-12-15 (aprovada):** publicação e verificação
+> passam a ser automáticas. A Vercel deixa de publicar por conta própria
+> (`git.deploymentEnabled: false`); o único caminho para produção é uma tag
+> `v*` que passou pelo gate do GitHub Actions. §4, §5, §8, §9, §10, §11, §12,
+> §13 e §14 foram emendados; D11 e D29 ficam superadas por D69. Decisões
+> D69–D78, AC-43–AC-52, aprovação em D79 e log na Rodada 7 do `Kickoff.md`.
 
 ## 1. Problema
 
@@ -54,13 +61,13 @@ O `viming` oferece prática curta no navegador, sem instalação e sem conta: o 
 - Não tem contas, login, ranking global ou multiplayer.
 - Não tem backend, banco de dados ou API própria.
 - Não tem versão mobile ou por toque nesta fase.
-- Não será publicado nesta fase: execução apenas local.
+- Não é um serviço operado: a publicação é um site estático no Vercel (D69), sem backend, contas, SLA ou suporte.
 
 ## 5. Escopo
 
 ### Fase atual
 
-- Aplicação web estática em Angular, executada localmente, com trilha de desafios e modo aleatório.
+- Aplicação web estática em Angular, publicada no Vercel, com trilha de desafios e modo aleatório.
 - Desafios definidos em módulos `.js`, carregados pelo próprio site.
 - Validação do estado final (buffer + cursor + seleção) para tarefas de edição, incluindo operações de linha.
 - Interface e instruções bilíngues (inglês e pt-BR).
@@ -125,9 +132,33 @@ Sai (substituído pelo design):
   estado vazio no diálogo.
 - Tema escuro fixo e as fontes Inter/JetBrains Mono.
 
+### Emenda de entrega (2026-12-15)
+
+Publicação e verificação deixam de ser locais. A Vercel não publica por conta
+própria; o único caminho para produção é uma tag `v*` que passou pelo gate.
+
+- `vercel.json` com `git.deploymentEnabled: false`: nenhum push cria deploy de
+  preview ou de produção pela integração Git.
+- `ci.yml` em `pull_request` e `push` em `main`, com dois jobs: `quality` (lint,
+  `format:check`, tipos, testes com cobertura) e `e2e` (`needs: quality`,
+  Chromium, Firefox e WebKit), informativo e **não** check obrigatório.
+- `release.yml` em `push` de tags `v*`: o job `quality` valida `vX.Y.Z` contra o
+  `package.json` **e** verifica que o commit da tag é ancestral de `main` antes
+  de instalar dependências, roda `npm run ci` e só então executa
+  `vercel pull --environment=production`, `vercel build --prod` e
+  `vercel deploy --prebuilt --prod`; não tem job `e2e`.
+- `npm run ci` é o comando único, o mesmo local e no CI.
+- Cobertura: `coverageThresholds` de 80 para statements, branches, functions e
+  lines no alvo `test` do `angular.json`.
+- Segredos `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` apenas no
+  GitHub; `.vercel/` fora do versionamento.
+- `main` protegida com o job `quality` como required check; a tag anotada é
+  criada em `main` depois do merge.
+- O site publicado linka o código-fonte (AGPL §13).
+
 ### Later
 
-- Publicação, CI dedicado, suporte mobile, novos idiomas e gamificação além de teclas/tempo.
+- Suporte mobile, novos idiomas e gamificação além de teclas/tempo.
 
 ## 6. Requisitos funcionais
 
@@ -456,8 +487,8 @@ currentColor`; nenhum pacote de ícones novo.
 - **Privacidade:** nenhum dado sai do navegador; sem backend, sem analytics, sem cookies de terceiros.
 - **Desempenho:** troca de desafio e validação percebidas como instantâneas (< 100 ms).
 - **Acessibilidade:** foco visível, contraste AA, feedback por `aria-live`, respeito a `prefers-reduced-motion` e navegação por teclado sem armadilhas.
-- **Qualidade:** TypeScript `strict`, `ng lint` sem erros, cobertura tripla (feliz, borda, falha) e mínimo de 80% de linhas/ramos no código alterado, conforme `.ai-instructions/INSTRUCTIONS_FOR_WRITTEN_TESTS.md`.
-- **Verificação:** sem CI nesta fase; lint, testes, build e E2E são executados localmente antes de qualquer merge.
+- **Qualidade:** TypeScript `strict`, `ng lint` sem erros, cobertura tripla (feliz, borda, falha) e mínimo de 80% de statements, branches, functions e lines no código alterado, conforme `.ai-instructions/core/written-tests.md`.
+- **Verificação:** `npm run ci` é o comando único que roda lint, `format:check`, tipos, testes com cobertura e build; ele roda localmente e no CI. E2E em Chromium, Firefox e WebKit. Nada entra em `main` sem o gate verde.
 
 ## 9. Critérios de aceitação
 
@@ -503,16 +534,28 @@ currentColor`; nenhum pacote de ícones novo.
 - [ ] AC-40: no seletor de idioma, no claro o selecionado tem fundo `#AFAFAF`, texto `--text` e borda preta interna de 1px, e o não selecionado tem fundo `#D9D9D9` sem borda; no escuro o selecionado tem fundo `#000`, o não selecionado `#333` e a borda/texto seguem `--border`/`--text`; os dois segmentos têm sempre a mesma largura e altura, sem que a borda altere a caixa (D65).
 - [ ] AC-41: a linha logo abaixo de `Grupo {letra}` mostra `Exercício: {título do desafio}` em pt-BR e `Exercise: {title}` em inglês, com a chave `task.exercise` presente nos dois dicionários.
 - [ ] AC-42: em 1280×832 e 1024×700 o documento não excede a largura nem a altura do viewport, a coluna de grupos termina dentro da altura da tela e rola internamente até o último grupo ficar visível; abaixo de 1024 o layout empilhado rola dentro do viewport, sem scroll no documento.
+- [ ] AC-43: `vercel.json` declara `git.deploymentEnabled: false`; um push em qualquer branch, inclusive `main`, não cria deploy na Vercel.
+- [ ] AC-44: o check obrigatório em `main` é o job `quality`; um PR com lint, formatação, tipo, teste ou build quebrado não pode ser mergeado.
+- [ ] AC-45: o job `e2e` roda no CI em `pull_request` e `push` em `main` com Chromium, Firefox e WebKit, tem `needs: quality` e não é um check obrigatório; a caminhada dos desafios de prompt é anotada como falha esperada (`test.fail`, D82), de modo que o job fica verde enquanto o defeito existir.
+- [ ] AC-46: o `release.yml` dispara apenas em tag `v*`; push em branch não publica.
+- [ ] AC-47: com a tag diferente da versão do `package.json`, o release falha antes de qualquer chamada à Vercel.
+- [ ] AC-48: a produção é publicada por `vercel deploy --prebuilt --prod` dentro do job do release, depois de `npm run ci`; a Vercel não constrói a partir do Git.
+- [ ] AC-49: o gate falha quando statements, branches, functions ou lines ficam abaixo de 80.
+- [ ] AC-50: nenhum segredo da Vercel existe em arquivo versionado; `.vercel/` está no `.gitignore`.
+- [ ] AC-51: o site publicado tem link visível para `https://github.com/georgejrdev/viming`.
+- [ ] AC-52: `npm run ci` roda o mesmo conjunto do CI e é o comando citado em `docs/human_guide/en/README.md` e no par `pt-BR`.
+- [ ] AC-53: `release.yml` não tem job `e2e` e o `deploy` depende apenas de `quality`, de modo que uma falha instável de desafio de prompt não bloqueia um release.
+- [ ] AC-54: o `release.yml` falha antes de qualquer chamada à Vercel quando o commit da tag não é ancestral de `main`; o checkout do job `quality` usa `fetch-depth: 0` e o gate roda `git merge-base --is-ancestor`.
 
 ## 10. Restrições
 
 - Site estático, sem backend, sem banco e sem autenticação.
 - Dados dos desafios em módulos `.js` comuns, lidos em tempo real.
-- Execução apenas local nesta fase; sem deploy.
-- Sem CI nesta fase: a verificação é local (lint, testes, build, E2E). Isso diverge da convenção de CI do repo, que fica suspensa por decisão do usuário.
+- Publicação: site estático no Vercel, acionado apenas por tag `v*` a partir do GitHub Actions; a integração Git da Vercel fica desligada (D69).
+- CI: GitHub Actions é o único gate; a Vercel não constrói a partir do Git. `main` protegida pelo job de CI (D69/D80), com o check obrigatório `quality`.
 - Angular 22 exige Node `^22.22.3 || ^24.15.0 || >=26`.
 - Gerenciador de pacotes: npm.
-- Licença: AGPL-3.0. Se o app for publicado, a seção 13 exige oferecer o código-fonte aos usuários da rede.
+- Licença: AGPL-3.0. O site publicado oferece o código-fonte aos usuários da rede (D77, AC-51).
 - Duas línguas: inglês e pt-BR.
 - Tipografia em fontes OFL self-hosted (Source Serif 4 e Fragment Mono); nenhuma requisição a CDN de fontes em runtime.
 - O tema padrão é o claro; o escuro é escolha do usuário, não do sistema operacional.
@@ -531,7 +574,7 @@ currentColor`; nenhum pacote de ícones novo.
 | D8 | Mecânica: tarefa de edição validada pelo estado final | Aceita qualquer solução correta; validador puro e testável |
 | D9 | Projeto pessoal, sem enquadramento de MVP; todos os comandos do universo são exercitados | Escolha explícita do usuário |
 | D10 | Trilha + modo aleatório | Trilha ensina a ordem; aleatório treina reconhecimento |
-| D11 | Execução apenas local, sem deploy | Escolha explícita; reduz infraestrutura |
+| D11 | Execução apenas local, sem deploy — **superseded by D69** | Escolha explícita; reduz infraestrutura |
 | D12 | Persistência no cliente permitida (idioma, último desafio, melhores resultados) | Custo baixo, retoma a sessão; supersede a decisão anterior de não persistir |
 | D14 | Universo A–F fechado, com exclusões declaradas | "Tudo" delimitado ao que faz sentido em um buffer no navegador |
 | D15 | Currículo pelos grupos A–F | Ensina a gramática do Vim e permite teste de completude |
@@ -548,7 +591,7 @@ currentColor`; nenhum pacote de ícones novo.
 | D26 | Cobertura: ≥1 por comando, ≥2 para `d c y` e motions centrais, ≥1 por operação de linha | Torna "tudo exercitado" verificável |
 | D27 | Vitest/jsdom para motor e componentes; Playwright (Chromium, Firefox, WebKit) para o fluxo real | O que é puro testa rápido; o que depende do navegador é provado nele |
 | D28 | `@angular-eslint` 22.6 + Prettier; TypeScript `strict` | `ng lint` funcional e estilo consistente |
-| D29 | Sem CI nesta fase; verificação local substitui o gate | Escolha explícita; conflito com a convenção de CI do repo registrado |
+| D29 | Sem CI nesta fase; verificação local substitui o gate — **superseded by D69** | Escolha explícita; conflito com a convenção de CI do repo registrado |
 | D30 | Acessibilidade mínima obrigatória | O app é 100% teclado; falha de foco inviabiliza o uso |
 | D31 | Licença AGPL-3.0; link de fonte se houver publicação | Escolha explícita; dever de rede só surge com publicação |
 | D32 | Fluxo de branches e commits do repo | Convenção já escrita em `.ai-instructions/` |
@@ -589,6 +632,20 @@ currentColor`; nenhum pacote de ícones novo.
 | D65 | Segmentos de idioma em colunas iguais (mesmo tamanho) e borda interna de 1px via `inset`, sem alterar a caixa | Ajuste pedido pelo usuário: o selecionado ficava com tamanho diferente do não selecionado |
 | D67 | Barra `Desafio:` transparente no tema escuro (`--bar: transparent`) | Ajuste pedido pelo usuário: no escuro o fundo escuro não deveria aparecer |
 | D68 | App preso ao viewport (`100dvh`, sem scroll no documento); topbar fixa e colunas com rolagem interna; empilhado abaixo de 1024 rola dentro do viewport | Pedido do usuário: a coluna de grupos não pode passar da altura do monitor e todo o programa deve caber na largura e altura da tela |
+| D69 | Deploy de produção apenas por tag `v*`, publicado pelo GitHub Actions com `vercel deploy --prebuilt --prod`; `git.deploymentEnabled: false` desliga a integração Git | Único caminho que garante validação antes da publicação; supersede D11 e D29 |
+| D70 | Sem preview deployments | Nenhum deploy antes da tag; revisão de UI é local e pelo build do CI |
+| D71 | Publicação direta com `--prod`, sem `--skip-domain`/`promote` | Site estático com rollback imediato; um passo a menos no release |
+| D72 | O release roda `npm run ci` de novo em vez de consultar check runs | Autocontido, sem permissão extra de API e sem depender de a CI ter rodado no commit da tag |
+| D73 | Versão no `package.json` (`chore(release): vX.Y.Z`), tag anotada em `main` e release que falha quando divergem | Fluxo de release do pack; a tag nunca publica um commit não validado |
+| D74 | Cobertura fixada em 80 para statements, branches, functions e lines no `angular.json` | Fecha AII-TEST-04; o limite não desce para o build passar |
+| D75 | E2E em Chromium, Firefox e WebKit no PR e na tag, em job separado com `needs` — **superseded by D80** | Mantém a cobertura de engines atual sem atrasar o gate rápido |
+| D76 | A entrega cobre as 14 violações do audit e o pipeline, em commits por tipo | Fecha a dívida de doc, licença, env e CI de uma vez, com histórico convencional |
+| D77 | O site publicado linka o repositório (AGPL §13) | Publicar ativa a obrigação de oferecer o código-fonte |
+| D78 | `npm run ci` é o comando único de verificação, local e no CI | Um comando documentado; o CI chama o script do projeto, não reimplementa |
+| D79 | Emenda de entrega aprovada pelo usuário em 2026-12-15, sem ressalvas | Confirmação explícita ("aprovo") após a leitura do SPEC; D69–D78 passam a valer |
+| D80 | O job `e2e` continua no `ci.yml` em `pull_request` e `push` em `main`, com Chromium, Firefox e WebKit, mas não é check obrigatório e não bloqueia o release; `release.yml` não tem `e2e` e o `deploy` depende só de `quality` (`npm run ci`) | Defeito pré-existente do app, não introduzido nesta entrega: os desafios de prompt do vim (`:`, `/`, `?`) abrem um `<input>` dentro do editor e o painel é removido no meio da sequência; o foco cai em `document.body` e as teclas seguintes se perdem. A falha apareceu em 2 de 4 execuções completas consecutivas (C2 `?beta<Enter>`, C3 `/aa<Enter>nn`, C4 `/aa<Enter>nnN`, F1 `:s/foo/baz/<Enter>`); o teste original com `waitForTimeout(120)` fixo falhou do mesmo modo. O gate confiável de release é `npm run ci` |
+| D81 | `beginReset()` fecha sincronamente o gate de teclado em `selectChallenge`; teclas digitadas durante a troca são capturadas em buffer e reexecutadas depois do reset, e `data-vim-ready` expõe o gate | Teclas digitadas durante uma troca de desafio eram aplicadas ao documento e ao estado vim anteriores (`/aa<Enter>nn` virava `nna bb aa bb aa`, modo `insert`) |
+| D82 | O `e2e` roda duas caminhadas: uma verde com todos os desafios que não abrem prompt do vim, e um `test.fail` com a caminhada completa, que reproduz a corrida e fica anotada como falha esperada | Os desafios de prompt passam isolados e falham só depois de uma sessão longa; pular um deles transfere a falha para o próximo, então o conjunto de exclusão por id não existe e a reprodução tem de ser a caminhada inteira. `test.fail` mantém o job verde com o defeito real e acusa no dia em que a corrida parar de reproduzir, que é o sinal para remover a anotação |
 
 ## 12. Riscos
 
@@ -601,8 +658,8 @@ currentColor`; nenhum pacote de ícones novo.
 | Conflito de atalhos do navegador (Ctrl/Cmd) | Macros, undo e registradores falham | `preventDefault` seletivo e testes nas três engines |
 | Duas línguas divergirem | Texto inconsistente entre en e pt-BR | Dicionário único tipado e teste de paridade (AC-14) |
 | Persistência quebrar após mudança de esquema | UI travada com dados antigos | Chaves versionadas e descarte seguro (AC-15) |
-| Sem CI e verificação apenas local | Regressão chega em `main` se o checklist não for seguido | Checklist local obrigatório (lint, testes, build, E2E) e histórico limpo por branch |
-| Publicar sem cumprir a AGPL | Obrigação de oferecer o código-fonte descumprida | Se houver publicação, adicionar link "Source" visível antes do deploy |
+| Gate de CI ignorado ou Vercel voltando a publicar sozinha | Código não validado em produção | `git.deploymentEnabled: false` versionado, `main` protegida e AC-43 conferido no primeiro push |
+| Publicar sem cumprir a AGPL | Obrigação de oferecer o código-fonte descumprida | Link para o repositório visível no site publicado (AC-51) antes da primeira tag |
 | ~60–70 desafios com qualidade desigual | Currículo inflado e pouco útil | Revisão por grupo; cada desafio precisa de teste e de justificativa do par |
 | Escopo grande desmotivar | Projeto abandonado | Fatiar por grupo de comandos, cada grupo entregando algo jogável |
 | Textos de 10px do design pouco legíveis em telas densas | Fadiga visual na descrição dos grupos | Só descrição usa 10px; contraste AA verificado; o nome do grupo (12px) carrega a informação principal (AC-25) |
@@ -611,12 +668,21 @@ currentColor`; nenhum pacote de ícones novo.
 | Fontes binárias e novo tema ampliarem o CSS do shell | Orçamento de estilo de `angular.json` estoura o build | Revisar o budget na implementação, como já feito em 2026-11-13 |
 | Script inline de tema divergir do `StorageService` | Flash de tema ou escolha ignorada | Mesma chave versionada; teste de reload cobre o caminho (AC-26) |
 | Design remover affordances de acessibilidade (sem botão de fechar, sem texto nos botões de nav) | Barreira para leitor de tela ou uso por mouse | ✕ na faixa, `aria-label`/`title`/`aria-keyshortcuts` e foco gerenciado (AC-29/AC-31) |
+| Cobertura atual abaixo de 80% | Gate vermelho já no primeiro PR | Medir antes de ligar; subir testes, nunca baixar o limite (D74) |
+| Segredo da Vercel vazado | Publicação por terceiros | Token só em secrets, escopo do projeto e `.vercel/` no `.gitignore` (AC-50) |
+| Tag criada fora de `main` ou divergente do manifesto | Release publica commit não validado | Release valida a tag contra `package.json` e exige que o commit da tag seja ancestral de `main` (`merge-base --is-ancestor`, AC-54) antes de qualquer chamada à Vercel |
+| `vercel build` divergir do build local | Artefato publicado diferente do validado | `--prebuilt`: o que sobe é o `.vercel/output` construído no runner (AC-48) |
+| Corrida do prompt do vim ao trocar de desafio (`:`, `/`, `?`) | Comando perdido quando o painel `<input>` perde o foco numa sessão longa (não é perda de dados); no Chromium as teclas vazadas entram como texto literal (`/foo/baz/`, modo `insert`), no Firefox o buffer fica inalterado | Defeito codificado no `e2e` como falha esperada (D82), registrado em §13; o gate do release é `npm run ci` (AC-53) |
+| Cobertura de `branches` em 81,95% (quatro métricas medidas em 2026-12-16 com 260 testes: 91,53 / 81,95 / 90,16 / 95,75) | Margem de 1,95 ponto para o piso de 80 (AC-49); qualquer ramo novo sem teste derruba o gate | `branches` é a métrica mais apertada; cobrir ramos antes de cada mudança e nunca baixar o limite (D74) |
 
 ## 13. Questões abertas
 
 - [ ] Cobertura do `codemirror-vim` contra o universo A–F — decisão conjunta — spike antes do primeiro desafio
-- [ ] O arquivo `INSTRUCTIONS_FOR_CI_CD.md` citado pelo repo será criado? — usuário — se/quando houver CI
-- [ ] CI será adicionado se o projeto for publicado? — usuário — antes de publicar
+- [x] O arquivo `INSTRUCTIONS_FOR_CI_CD.md` citado pelo repo será criado? — resolvido em 2026-12-15: o pack atual entrega `core/ci-cd.md`; o arquivo antigo não existe mais
+- [x] CI será adicionado se o projeto for publicado? — resolvido em 2026-12-15: sim (D69)
+- [ ] Corrigir a corrida do prompt do vim — defeito aberto: os desafios de prompt passam isolados e perdem o foco do `<input>` numa sessão longa; o `e2e` codifica a falha esperada (D82) até a correção
+- [ ] Número da primeira tag — usuário — sugestão `v0.1.0`, já que o `package.json` está em `0.0.0`
+- [ ] `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` e os três secrets — usuário — `vercel link` local e GitHub Secrets
 - [ ] Download único dos woff2 (Source Serif 4 e Fragment Mono) durante a implementação — precisa de rede no build; se indisponível, implementar com fallback e registrar o binário pendente
 - [ ] Nenhuma decisão de produto do redesign está em aberto; as nove perguntas da Rodada 6 foram respondidas e registradas
 
@@ -638,3 +704,8 @@ currentColor`; nenhum pacote de ícones novo.
 | 2026-12-14 | Errata 4: barra `Desafio:` alinhada à esquerda com o conteúdo; 8px entre cartões de resultado (sem divisórias entre eles); segmentos de idioma do mesmo tamanho com borda interna; D63–D65, AC-28/AC-37/AC-39/AC-40 | Ajustes pedidos pelo usuário após a primeira implementação da errata |
 | 2026-12-14 | Errata 5: `--bar` transparente no tema escuro; D67 | Ajuste pedido pelo usuário: a barra `Desafio:` aparecia com fundo escuro no dark mode |
 | 2026-12-14 | Errata 6: app preso ao viewport com colunas de rolagem interna, sem estender a coluna de grupos além do monitor; D68 e AC-42 | Pedido do usuário: a coluna dos grupos não deve passar da altura do monitor e todo o programa deve caber na tela |
+| 2026-12-15 | Emenda de entrega: deploy só por tag `v*` a partir do GitHub Actions, `git.deploymentEnabled: false`, gate `npm run ci` com cobertura de 80, E2E nos três browsers, `package.json` como fonte da versão, link de código-fonte (AGPL §13); D69–D78, AC-43–AC-52, D11/D29 superadas | Auditoria `@aii-audit` (14 violações) e pergunta explícita do usuário sobre validação antes do deploy e publicação só em tag |
+| 2026-12-15 | Emenda de entrega **aprovada** (D79) | Confirmação explícita do usuário ("aprovo") |
+| 2026-12-16 | Errata de entrega: `e2e` permanece no `ci.yml` (PR e `main`, Chromium/Firefox/WebKit) como informativo, sem ser check obrigatório nem gate de release; `release.yml` sem `e2e` e `deploy` só após `quality`; D75 superada por D80; D81 (gate de teclado em `beginReset()`, buffer/reexecução e `data-vim-ready`); AC-44/AC-45 reescritos e AC-53; corrida do prompt do vim documentada em riscos e questões abertas; `branches` então em 80,15% | Evidência de 2026-12-15/16 (falha em 2 de 4 execuções completas; teclas perdidas em `document.body` após `removed DIV (cm-panels)`); defeito pré-existente do app, não introduzido nesta entrega; aprovação do usuário em 2026-12-16 |
+| 2026-12-16 | `e2e` dividido em caminhada verde dos desafios sem prompt e `test.fail` da caminhada completa (D82); diagnose da corrida corrigida (é cumulativa, não por desafio); cobertura remedida em 91,53 / 81,95 / 90,16 / 95,75 com 260 testes; `release.yml` com o check de segredos movido para o job `deploy` (o único que declara `environment: production`) e o binário local do `vercel` em vez de `npx` | Quatro execuções consecutivas do Playwright em Chromium e Firefox terminaram com exit 0; o check de segredos no job `quality` falharia sempre com segredos de environment |
+| 2026-12-16 | `release.yml` ganha o guard de ancestralidade: `fetch-depth: 0` no checkout do `quality` e `git merge-base --is-ancestor "$GITHUB_SHA" origin/main` antes de instalar dependências; AC-54 | Achado de auditoria de segurança: o release não verificava que o commit da tag está em `main`, então um colaborador com escrita podia passar no gate no próprio commit e rodar o build dele com `VERCEL_TOKEN` no ambiente; D73 e §12 afirmavam uma mitigação que não existia |

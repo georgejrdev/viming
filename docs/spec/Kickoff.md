@@ -693,3 +693,293 @@ dos painéis de grupo/item.
   `SPEC.md` (§7.4, §7.5, AC-34/AC-42, D68, change log). Verificação local com
   `prettier`, `tsc`, `lint`, `ng test`, `ng build` e Playwright Chromium +
   Firefox; WebKit bloqueado pelo ambiente.
+
+---
+
+## Rodada 7 — Entrega: CI/CD, tag e Vercel (2026-12-15)
+
+> "Vamos montar um plano de ação com spec. Concordo com o contexto resultante
+> da skill, porém, o deploy atual é via vercel que já automaticamente sobe o
+> site. Como podemos fazer para que antes da vercel fazer o deploy por conta
+> própria, as validações de ci/cd sejam executadas? Como também só triggar a
+> vercel em novas tag/versões fechadas?"
+
+### Contexto levantado antes das perguntas
+
+**Auditoria do repositório (`@aii-audit`, 2026-12-15).** `aii check` → `ok`,
+exit 0; versão instalada 3.0.0 = tag `v3.0.0` do pack; os 12 arquivos gerenciados
+batem com o lock e com a tag. Resultado das 46 checagens: **14 violações
+`must`**, **1 risco**, **11 pass**, **20 n/a**; 9 itens manuais. Sem delta de
+pack.
+
+| Família | Achados aceitos como escopo desta entrega |
+| --- | --- |
+| AII-DOC | DOC-01 README sem switcher/H1; DOC-02 sem `## Installation`/`## Stack`; DOC-03 `docs/for_peoples` no lugar de `docs/human_guide`; DOC-07 sem `docs/dependencies.md`; DOC-08 `design.md` no lugar de `DESIGN.md` com `## Figma`/`## Decisions` |
+| AII-LIC | LIC-01 `LICENSE` diferente do template; LIC-02 README sem a frase canônica; LIC-03 `package.json` sem `"license"` |
+| AII-ENV | ENV-02 `.gitignore` sem `.env`/`.env.*` |
+| AII-CI | CI-01 nenhum workflow |
+| AII-TEST | TEST-04 sem gate de cobertura; TEST-05 comando de teste não citado no guia; TEST-01 (risco) 3 specs sem contraparte de fonte |
+| AII-DEP | DEP-02 25 declarações flutuantes sem inventário que aprove |
+| AII-COMMIT | COMMIT-01 `0c392d9 First Commit` fora do formato (histórico não é reescrito) |
+
+**Como a Vercel publica hoje (fatos, não suposição).**
+
+- A integração Git "deploy every push by default"; produção é criada a cada
+  merge na branch de produção (`main`). Fonte:
+  `vercel.com/docs/git` e `vercel.com/docs/git/vercel-for-github` (lidos em
+  2026-12-15).
+- Não existe gatilho por tag nem espera por checks do GitHub na integração.
+- `git.deploymentEnabled` aceita `false` global ou mapa por branch (minimatch) e
+  desliga o deploy automático. Fonte:
+  `vercel.com/docs/project-configuration/git-configuration`.
+- O caminho oficial para "validar antes de publicar" é GitHub Actions com
+  `vercel pull --yes --environment=production`, `vercel build --prod` e
+  `vercel deploy --prebuilt --prod`, lendo `VERCEL_TOKEN`, `VERCEL_ORG_ID` e
+  `VERCEL_PROJECT_ID` dos secrets. Fonte:
+  `vercel.com/docs/cli/deploying-from-cli#deploying-from-a-ci/cd-pipeline`.
+
+**Estado do repositório.** Sem `.github/workflows`, sem `vercel.json`, sem
+`.vercel/`, sem `coverageThresholds`. O alvo `test` usa
+`@angular/build:unit-test`, cujo schema aceita `coverage`,
+`coverageReporters` e `coverageThresholds` (statements, branches, functions,
+lines). Remote público em `github.com:georgejrdev/viming`. Node em
+`.tool-versions` (24.22.2), que o `setup-node` não lê — a versão precisa ser
+extraída em um passo.
+
+**Conflito com a spec vigente.** §10 e D11/D29 declaram "sem deploy" e "sem
+CI nesta fase". A publicação já acontece, então a spec estava desatualizada;
+esta rodada supersede as duas decisões.
+
+### Perguntas e respostas
+
+| # | Pergunta | Resposta | Efeito |
+| --- | --- | --- | --- |
+| 1 | Como a produção passa a ser publicada? | Actions publica na tag | `git.deploymentEnabled: false`; só o `release.yml` em `v*` chama a Vercel |
+| 2 | Preview deployments continuam? | Sem previews | Nenhum deploy antes da tag |
+| 3 | Deploy direto ou promovido? | `--prod` direto | Sem `--skip-domain`/`promote` |
+| 4 | Como provar que a tag passou? | Release roda o gate | `npm run ci` no job da tag |
+| 5 | De onde vem a versão? | `package.json` + tag anotada | `chore(release)` valida igualdade |
+| 6 | Gate de cobertura? | Medir e fixar 80% | `coverageThresholds`; testes sobem, limite não desce |
+| 7 | Escopo da entrega? | Audit + CI/CD juntos | 14 violações e pipeline na mesma entrega, com commits por tipo |
+| 8 | Onde roda o E2E? | 3 browsers no PR e na tag | Job `e2e` com `needs: quality` |
+
+### Decisões da rodada
+
+- **D69 — Deploy só por tag, a partir do GitHub Actions.** `vercel.json` com
+  `git.deploymentEnabled: false`; o único caminho para produção é o
+  `release.yml` em `push: tags: ['v*']`, que roda o gate e executa
+  `vercel deploy --prebuilt --prod`. Supersede D11 (execução local) e D29 (sem
+  CI). — rationale: a integração Git da Vercel não espera checks nem dispara por
+  tag; tirar o deploy dela é a única forma de garantir ordem.
+- **D70 — Sem preview deployments.** Nenhum push cria deployment, nem de
+  preview. — rationale: o pedido é publicar só em versão fechada; preview
+  reintroduziria o caminho que se quer fechar.
+- **D71 — Publicação direta com `--prod`, sem `--skip-domain`/`promote`.**
+  — rationale: site estático com rollback imediato na Vercel; a promoção
+  adicionaria um passo cujo risco é baixo.
+- **D72 — O release roda `npm run ci` de novo, em vez de consultar check runs.**
+  — rationale: autocontido, sem token extra e sem depender de a CI ter rodado
+  no commit exato da tag.
+- **D73 — Versão no `package.json`, commit `chore(release): vX.Y.Z`, tag
+  anotada em `main` e release que falha quando divergem.** — rationale: é o
+  fluxo de release do pack; a tag nunca publica um commit não validado.
+- **D74 — Cobertura fixada em 80 para statements, branches, functions e lines
+  no `angular.json`.** — rationale: fecha AII-TEST-04; o limite não desce para
+  o build passar. Se a cobertura atual estiver abaixo, sobem os testes.
+- **D75 — E2E em Chromium, Firefox e WebKit no PR e na tag, em job separado
+  com `needs`.** — rationale: mantém a cobertura de engines atual sem atrasar o
+  gate rápido.
+- **D76 — A entrega cobre as 14 violações do audit e o pipeline, em commits por
+  tipo.** — rationale: fecha a dívida de doc, licença, env e CI de uma vez, com
+  histórico convencional.
+- **D77 — O site publicado linka o repositório (AGPL §13).** — rationale:
+  publicar ativa a obrigação de oferecer o código-fonte; o risco já estava
+  previsto em §12 e agora é requisito.
+- **D78 — `npm run ci` é o comando único de verificação, local e no CI.**
+  — rationale: um comando documentado; o CI chama o script do projeto, não
+  reimplementa os passos.
+
+### Consequências assumidas
+
+- **Sem preview por PR.** Revisão de UI passa a depender do build local ou do
+  job de CI; não há URL pública antes da tag.
+- **Deploy acoplado ao GitHub Actions.** Se o job do release falhar após o build,
+  não existe publicação parcial: o deploy é o último passo.
+- **Build duplicado.** `vercel build --prod` roda o build de novo no runner; o
+  custo é ~1 min por release e o artefato publicado é o mesmo que passou pelo
+  gate.
+- **Vercel deixa de reportar checks nos PRs.** A proteção passa a ser
+  inteiramente do GitHub Actions e da branch protection.
+- **Primeira tag provavelmente falha de propósito.** `package.json` está em
+  `0.0.0`; o `chore(release)` precisa subir a versão antes da tag `v0.1.0`.
+- **AGPL passa a valer de fato.** O link de código-fonte é requisito de
+  publicação, não promessa futura.
+
+### Verificação exigida para a emenda
+
+AC-43 a AC-52, em especial: AC-43 (push não cria deploy), AC-47 (tag divergente
+falha antes do deploy), AC-48 (`--prebuilt --prod` é o único caminho de
+produção), AC-49 (gate de 80) e AC-51 (link de código-fonte).
+
+### Questões abertas desta rodada
+
+- Cobertura real da suíte hoje — medir em `npm run ci` antes de ligar o gate.
+- Número da primeira tag — sugestão `v0.1.0`.
+- `VERCEL_ORG_ID`/`VERCEL_PROJECT_ID` e os três secrets — `vercel link` local e
+  GitHub Secrets; o repositório não tem `.vercel/project.json`.
+
+### Aprovação
+
+**Aprovada em 2026-12-15** — confirmação explícita do usuário: "aprovo". D79
+registrada em `SPEC.md`; D69–D78 passam a valer e a emenda sai de "proposta" no
+cabeçalho. As três questões abertas da rodada (cobertura medida, número da
+primeira tag, IDs e secrets da Vercel) continuam abertas e são de execução, não
+de decisão.
+
+---
+
+## Rodada 8 — E2E informativo e a corrida do prompt do vim (2026-12-16)
+
+> Síntese do pedido do usuário: decidir como fechar a entrega diante da
+> instabilidade cross-browser nos desafios de prompt do vim (`:`, `/`, `?`) —
+> manter ou não o E2E nas três engines como gate de entrega e release.
+
+### Evidência
+
+**Trecho da execução do `e2e` (Chromium):**
+
+```text
+key :
+focusin INPUT
+key s (INPUT)
+key / (INPUT)
+removed DIV (cm-panels)
+key f target=BODY
+```
+
+**Casos que falharam:**
+
+| Caso | Sequência |
+| --- | --- |
+| C2 | `?beta<Enter>` |
+| C3 | `/aa<Enter>nn` |
+| C4 | `/aa<Enter>nnN` |
+| F1 | `:s/foo/baz/<Enter>` |
+
+- Falha intermitente: **2 de 4 execuções completas consecutivas**.
+- O teste original com `waitForTimeout(120)` fixo falhou do mesmo modo.
+- **Chromium:** as teclas vazadas entram como texto literal (`/foo/baz/`, modo `insert`).
+- **Firefox:** o buffer fica inalterado.
+- **Impacto para o usuário:** comando perdido quando o painel `<input>` é
+  removido no meio da sequência; não há perda de dados.
+
+### Caminho de investigação
+
+- **Hipótese: falta de coverage provider** — rejeitada. A cobertura foi medida em
+  2026-12-16: 89,9 / 80,15 / 87,84 / 93,97 (statements / branches / functions /
+  lines).
+- **Hipótese: espera fixa curta demais** — rejeitada. O mesmo teste, com
+  `waitForTimeout(120)`, foi reproduzido com a mesma falha.
+
+### Decisões da rodada
+
+- **D80** — O job `e2e` continua no `ci.yml` em `pull_request` e `push` em `main`, com Chromium, Firefox e WebKit, mas não é check obrigatório e não bloqueia o release; `release.yml` não tem `e2e` e o `deploy` depende só de `quality` (`npm run ci`). — rationale: defeito pré-existente do app, não introduzido nesta entrega: os desafios de prompt do vim (`:`, `/`, `?`) abrem um `<input>` dentro do editor e o painel é removido no meio da sequência; o foco cai em `document.body` e as teclas seguintes se perdem. A falha apareceu em 2 de 4 execuções completas consecutivas (C2 `?beta<Enter>`, C3 `/aa<Enter>nn`, C4 `/aa<Enter>nnN`, F1 `:s/foo/baz/<Enter>`); o teste original com `waitForTimeout(120)` fixo falhou do mesmo modo. O gate confiável de release é `npm run ci`.
+- **D81** — `beginReset()` fecha sincronamente o gate de teclado em `selectChallenge`; teclas digitadas durante a troca são capturadas em buffer e reexecutadas depois do reset, e `data-vim-ready` expõe o gate. — rationale: teclas digitadas durante uma troca de desafio eram aplicadas ao documento e ao estado vim anteriores (`/aa<Enter>nn` virava `nna bb aa bb aa`, modo `insert`).
+
+### Consequências assumidas
+
+- **Sem gate de três browsers antes de publicar.** O `e2e` permanece no `ci.yml`
+  como informativo; um PR ou release pode passar sem ele.
+- **A prova de release é `npm run ci`.** O `release.yml` não tem job `e2e` e o
+  `deploy` depende apenas de `quality` (AC-53).
+- **O defeito fica aberto.** A corrida do prompt do vim está registrada em §12
+  (riscos) e §13 (questões abertas) do `SPEC.md` e será corrigida depois.
+
+### Aprovação
+
+O usuário aprovou seguir com o `e2e` informativo em 2026-12-16 e pediu uma
+explicação do bug.
+
+---
+
+## Rodada 9 — A corrida do prompt é cumulativa, e o e2e passa a codificá-la (2026-12-16)
+
+### O que a medição mudou
+
+Os desafios de prompt passam quando rodados isolados; na caminhada completa, F1
+(`:s/foo/baz/<Enter>`) falha sempre, C4 (`/aa<Enter>nnN`) às vezes, e pular os
+quatro ids conhecidos transfere a falha para F2 (`:%s/foo/baz/g`). A conclusão é
+que o gatilho é o estado cumulativo da sessão (o `<input>` do prompt recebe um
+blur programático com `relatedTarget=null` no meio da sequência, depois de uma
+caminhada longa), não o desafio individual. A leitura anterior de "painel
+removido no meio da sequência" descrevia o sintoma, não o gatilho.
+
+### Por que a divisão anterior falhou
+
+Um `test.fail` restrito a C2/C3/C4/F1 passou quando esses quatro rodaram
+sozinhos ("Expected to fail, but passed"), enquanto a caminhada verde falhava em
+F2; não pode existir um conjunto de exclusão por id para um defeito cumulativo.
+
+### Decisão
+
+**D82** — O `e2e` roda duas caminhadas: uma verde com todos os desafios que não abrem prompt do vim, e um `test.fail` com a caminhada completa, que reproduz a corrida e fica anotada como falha esperada. — rationale: os desafios de prompt passam isolados e falham só depois de uma sessão longa; pular um deles transfere a falha para o próximo, então o conjunto de exclusão por id não existe e a reprodução tem de ser a caminhada inteira. `test.fail` mantém o job verde com o defeito real e acusa no dia em que a corrida parar de reproduzir, que é o sinal para remover a anotação.
+
+### Evidência de fechamento
+
+- Quatro execuções consecutivas de `npx playwright test --project=chromium --project=firefox`, todas com exit 0 (40 passando em cada).
+- `npm run lint`, `format:check`, `typecheck`, `test:ci`, `build` e `ci` com exit 0.
+- Cobertura: 91,53 / 81,95 / 90,16 / 95,75 em 260 testes.
+
+### Consequência
+
+O job `e2e` fica verde enquanto o defeito é real; a anotação deve ser removida
+quando a corrida parar de se reproduzir numa caminhada completa.
+
+---
+
+## Rodada 10 — Guard de ancestralidade no release (2026-12-16)
+
+### Achado
+
+A auditoria de segurança encontrou que o `release.yml` não verificava que o
+commit da tag está em `main`. Um colaborador com permissão de escrita podia
+criar uma branch, subir a versão no `package.json`, taggear o próprio commit
+como `v<versão>`, passar em `release:check` e `npm run ci` — que rodam nesse
+mesmo commit — e o job `deploy` então executaria o build dele com
+`VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` no ambiente. O impacto é
+roubo do token e conteúdo arbitrário em produção. Exige `contents: write`, por
+isso a severidade é média; D73 e §12 afirmavam uma proteção que não existia.
+
+### Correção
+
+O checkout do job `quality` passou a usar `fetch-depth: 0` e, logo em seguida,
+um passo `Verify the tag points at a commit on main` roda
+`git merge-base --is-ancestor "$GITHUB_SHA" origin/main` e falha fechado (exit
+1) quando o commit não é ancestral de `main`. O guard roda antes de instalar
+dependências e antes de qualquer chamada à Vercel; AC-54 registra o critério.
+
+### O que a auditoria confirmou limpo
+
+O nome da tag é apenas dado e nomes hostis (substituição de comando, crases,
+ponto e vírgula, quebras de linha) são rejeitados pelo validador sem chegar a
+um parser; o `ci.yml` roda em `pull_request` e `push` em `main`, não tem
+nenhuma referência a `secrets.` nem `download-artifact`; `src/` não tem sinks
+de HTML (não há `innerHTML`, `bypassSecurityTrust`, `DomSanitizer`, `eval`,
+`new Function` nem `document.write`); o parsing de `localStorage` valida cada
+campo e bloqueia `__proto__`/`constructor`; `dist/` não tem source maps nem
+`.env`; `npm audit --omit=dev` reporta zero.
+
+### Itens informativos deixados em aberto
+
+- `vercel.json` sem headers (sem CSP, sem `X-Frame-Options`; o site pode ser
+  emoldurado e o único clique alcançável apaga os resultados locais) — corrigir
+  depois, porque o CSP precisa lidar com os scripts inline do build.
+- O hook `__viming` é compilado no bundle, mas fica inerte em produção
+  (`isDevMode()` é falso).
+- 2 critical e 20 high no `npm audit`, todos na árvore do CLI `vercel` e do
+  eslint; nenhum é alcançável pelo bundle.
+
+### Aprovação
+
+O usuário não abriu rodada para esta correção; ela deriva da auditoria de
+segurança e não tem bloco de aprovação.
