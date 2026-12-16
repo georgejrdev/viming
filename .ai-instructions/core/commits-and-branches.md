@@ -23,11 +23,11 @@ These rules apply to every change the AI makes in this repository.
   - `docs:` changes documentation.
   - `refactor:` restructures code without changing behavior.
   - `perf:` improves performance.
-  - `test:` adds or changes tests.
+  - `test:` adds tests; changes an existing test only with approval (see core/change-control.md).
   - `build:` changes the build system or dependencies.
   - `ci:` changes continuous integration and/or deployment configuration.
   - `style:` formatting only (whitespace, missing periods and commas, etc.); it must not change behavior.
-  - `chore:` maintenance tasks that do not fit the other types.
+  - `chore:` maintenance tasks that do not fit the other types (e.g., `chore(release): v1.4.2`).
 - Never mix formatting (`style:`) with behavior changes in the same commit.
 - Breaking changes must be marked with `!` after the type/scope and described in a footer:
   ```
@@ -35,7 +35,8 @@ These rules apply to every change the AI makes in this repository.
 
   BREAKING CHANGE: clients must migrate to /v2/auth.
   ```
-- Never commit secrets, credentials, `.env` files, build artifacts, or generated files. Make sure they are covered by `.gitignore`.
+- A breaking change is a contract change: obtain explicit approval before implementing it and record the decision in `docs/spec/SPEC.md` (see [Change control](./change-control.md)).
+- Never commit secrets, credentials, `.env` files, build artifacts, or generated files. Make sure they are covered by `.gitignore` (see core/environment.md).
 - Run the project's linters/formatters before committing and use pre-commit hooks when available.
 
 ### INCOMPLETE COMMITS
@@ -65,7 +66,7 @@ These rules apply to every change the AI makes in this repository.
 - The default strategy is to merge the task branch preserving its individual commits, so the history shows the step-by-step evolution of the work.
 - Never squash the entire branch into a single commit.
 - Before merging, clean up the branch with an interactive rebase (see INCOMPLETE COMMITS).
-- Merge only when CI is green (see INSTRUCTIONS_FOR_CI_CD.md) and the review is approved.
+- Merge only when CI is green (see core/ci-cd.md) and the review is approved.
 - Use a merge commit (`git merge --no-ff`, or the "Create a merge commit" option on the platform) so each commit is preserved and the branch is still visible as a group in the history.
 - After merging, delete the branch and update the integration branch.
 

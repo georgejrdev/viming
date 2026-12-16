@@ -10,6 +10,9 @@ docs/spec
 
 # External instructions.
 .ai-instructions
+AGENTS.md
+CLAUDE.md
+.cursorrules
 
 # Generated or vendor-like files.
 package-lock.json
