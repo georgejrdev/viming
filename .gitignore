@@ -42,3 +42,11 @@ Thumbs.db
 /test-results
 /playwright-report
 /blob-report
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
