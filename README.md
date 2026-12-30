@@ -12,6 +12,8 @@ English | [Português](docs/human_guide/pt-BR/README.md)
 > You get a buffer, a goal and a clock; the app tells you when the buffer
 > matches the goal and how many keystrokes it took.
 
+<img src="docs/human_guide/assets/preview.jpg" alt="Viming preview">
+
 ## Installation
 
 `viming` runs on Node.js `^22.22.3 || ^24.15.0 || >=26` with npm:
@@ -21,16 +23,13 @@ npm install
 npm start
 ```
 
-Open `http://localhost:4200/`. The full guide is in
-[docs/human_guide/en/README.md](docs/human_guide/en/README.md).
+Open `http://localhost:4200/`. Full steps: [Installation](docs/human_guide/en/installation.md).
 
 ## Stack
 
-- Angular 22 (standalone components and signals, zoneless) with TypeScript.
+- TypeScript and Angular 22 on Node.js.
 - Angular CLI and npm for build, serve and the dependency lockfile.
-- CodeMirror 6 and `@replit/codemirror-vim` for the buffer and the Vim keymap.
-- Vitest with jsdom for unit tests and Playwright for end-to-end tests.
-- A static site on Vercel, deployed only from a `v*` tag that passed GitHub Actions.
+- Vercel for static hosting, with no backend or data store.
 
 ## Contributing
 
@@ -45,27 +44,14 @@ Open `http://localhost:4200/`. The full guide is in
 - Tests: happy path, edge cases and failure paths; the coverage floor is 80% for statements, branches, functions and lines.
 - Bilingual documentation: English and pt-BR are updated in the same commit, with mirrored files and headings.
 - CI/CD: `npm run ci` is the single gate and runs locally and in GitHub Actions; releases publish only from an annotated `v*` tag.
-- Local replay: `npm run ci:local` runs [`scripts/ci-local.sh`](scripts/ci-local.sh) to replay the CI workflow with `act` for the `pull_request` event; it checks for Docker and `act` first.
 - Full rules: [.ai-instructions/core/README.md](.ai-instructions/core/README.md).
-
-Verify with the single command:
-
-```bash
-npm run ci
-```
-
-It runs lint, `format:check`, type check, tests with coverage and the build. The
-end-to-end suite runs with `npm run e2e`.
 
 ## Documentation
 
-- [Guide](docs/human_guide/en/README.md)
-- [Specification](docs/spec/SPEC.md) and [decision log](docs/spec/Kickoff.md) — in Portuguese.
-- [Design](docs/design/DESIGN.md) and [design tokens](docs/design/TOKENS.md).
-- [Dependency inventory](docs/dependencies.md).
+- [Full guide](docs/human_guide/en/README.md)
+- [Installation](docs/human_guide/en/installation.md)
+- [Usage](docs/human_guide/en/usage.md)
 
 ## License
 
 This project is licensed under the GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).
-
-Bundled fonts: Source Serif 4 (Adobe) and Fragment Mono, both under the SIL Open Font License 1.1 — see [`public/fonts/OFL.txt`](public/fonts/OFL.txt).
