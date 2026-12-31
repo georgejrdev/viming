@@ -156,6 +156,8 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     view.dom.removeEventListener('mousedown', this.blockMouse, true);
     view.dom.removeEventListener('dblclick', this.blockMouse, true);
     view.dom.removeEventListener('dragstart', this.blockMouse, true);
+    // A pending notification would call `view.dispatch` on a destroyed view.
+    this.clearVimNotification(view);
     view.destroy();
     this.view = null;
   }
@@ -216,6 +218,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     // `setState` does not notify them, so a stale offset larger than the new
     // document makes vim throw on the next motion. Detach them before swap.
     this.clearVimMarkers();
+    this.clearVimNotification(view);
 
     const seed = initial.historySeed;
     const startText = seed ? (seed.mode === 'undo' ? seed.text : initial.text) : initial.text;
@@ -388,6 +391,28 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
       ),
       mode,
     };
+  }
+
+  /**
+   * Closes a vim notification (search failed, unknown command) before the swap.
+   *
+   * A notification schedules its own close timer on the adapter that showed it,
+   * and `setState` installs a new adapter: the old timer would then fire while
+   * the next challenge's prompt (`:`, `/`, `?`) is open, hide the panel that
+   * holds the focused prompt input, and send the remaining keys to the buffer.
+   * Closing it here clears the timer while its adapter is still the current one.
+   *
+   * `currentNotificationClose` is internal to `@replit/codemirror-vim`, which
+   * calls it as `cm.state.currentNotificationClose()`. The guard keeps a future
+   * rename or a different hook shape from throwing a TypeError.
+   */
+  private clearVimNotification(view: EditorView): void {
+    const cm = getCM(view) as unknown as {
+      state?: { currentNotificationClose?: unknown };
+    } | null;
+    const close = cm?.state?.currentNotificationClose;
+    if (typeof close !== 'function') return;
+    (close as () => void).call(cm?.state);
   }
 
   private clearVimMarkers(): void {
