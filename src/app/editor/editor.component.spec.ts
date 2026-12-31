@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { EditorView } from '@codemirror/view';
+import { getCM } from '@replit/codemirror-vim';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitialState } from '../core/challenge.model';
 import type { EditorStateEvent } from './editor.component';
 import { EditorComponent } from './editor.component';
@@ -67,6 +69,57 @@ describe('EditorComponent reset gate', () => {
     expect(blocked.defaultPrevented).toBe(true);
     // Nothing reached the previous document while the gate was closed.
     expect(fixture.nativeElement.querySelector('.cm-content').textContent).toBe('abcdef');
+  });
+
+  /** The vim adapter of the rendered editor, where the dialog hooks live. */
+  function vimAdapter(fixture: Fixture): { state: { currentNotificationClose?: unknown } } {
+    const editor = fixture.nativeElement.querySelector('.cm-editor') as HTMLElement | null;
+    expect(editor, 'editor DOM is rendered').not.toBeNull();
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view, 'CodeMirror view is attached to the rendered editor').not.toBeNull();
+    const cm = getCM(view as EditorView) as unknown as {
+      state: { currentNotificationClose?: unknown };
+    } | null;
+    expect(cm, 'vim adapter is installed on the view').not.toBeNull();
+    return cm as { state: { currentNotificationClose?: unknown } };
+  }
+
+  it('closes a pending vim notification when the challenge resets', async () => {
+    const fixture = await render();
+    const cm = vimAdapter(fixture);
+    const closed = vi.fn();
+    cm.state.currentNotificationClose = closed;
+
+    await reset(fixture, NEXT);
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('resets when the vim notification hook is absent, null or not callable', async () => {
+    const fixture = await render();
+    // Each reset installs a new adapter, so the hook is set on the one that is
+    // current at the time of the reset. The fresh adapter carries no hook.
+    await reset(fixture, NEXT);
+    expect(ready(fixture)).toBe('true');
+
+    vimAdapter(fixture).state.currentNotificationClose = null;
+    await reset(fixture, INITIAL);
+    expect(ready(fixture)).toBe('true');
+
+    vimAdapter(fixture).state.currentNotificationClose = 'legacy';
+    await reset(fixture, NEXT);
+    expect(ready(fixture)).toBe('true');
+  });
+
+  it('closes a pending vim notification when the editor is destroyed', async () => {
+    const fixture = await render();
+    const cm = vimAdapter(fixture);
+    const closed = vi.fn();
+    cm.state.currentNotificationClose = closed;
+
+    fixture.destroy();
+
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('replays the buffered key after the reset and counts it once', async () => {
