@@ -127,22 +127,25 @@ test('every challenge without a vim prompt is solvable', async ({ page }) => {
   await verifyChallenges(page, withoutPrompt);
 });
 
-// Known app defect, not a flaky test: docs/spec/SPEC.md §13 / D80 records that
-// the vim prompt panel (`:`, `/`, `?`) is removed mid-sequence, focus falls to
-// `document.body`, and the remaining keys are lost. The prompt challenges pass
-// in isolation and fail only after a long session, and skipping one moves the
-// failure to the next prompt challenge, so the reproduction must be the whole
-// walk rather than a subset. `test.fail` keeps the suite green while the defect
-// is real; it errors the day the race stops reproducing in a full walk, which
-// is the signal to remove this annotation.
-test.fail(
-  'known defect: vim prompt challenges lose their input in a long session (SPEC D80)',
-  async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.goto('/');
-    await expect(page.locator('.cm-content')).toBeVisible();
+// Regression coverage for SPEC D80, fixed by D81 (the reset gate) and by
+// closing the pending codemirror-vim notification (`clearVimNotification`,
+// SPEC D83): the vim prompt panel (`:`, `/`, `?`) was removed mid-sequence, focus
+// fell to `document.body`, and the remaining keys were lost. The prompt
+// challenges pass in isolation and fail only after a long session, and skipping
+// one moves the failure to the next prompt challenge, so the walk must stay
+// whole rather than a subset. The remaining trigger was a codemirror-vim
+// notification from an earlier challenge whose 5 s close timer fired on the old
+// adapter and hid the panel of the next challenge's prompt; the editor now
+// cancels it on reset (`clearVimNotification`). The walk was marked as an
+// expected failure (SPEC D82) while the defect was open and runs as a plain
+// test now.
+test('every challenge, including the vim prompt ones, is solvable in a long session', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  await expect(page.locator('.cm-content')).toBeVisible();
 
-    const challenges = await readChallenges(page);
-    await verifyChallenges(page, challenges);
-  },
-);
+  const challenges = await readChallenges(page);
+  await verifyChallenges(page, challenges);
+});
